@@ -171,7 +171,7 @@
     document.querySelectorAll('.modal-backdrop.open').forEach(closeModal);
     window.scrollTo(0, 0);
 
-    if (name === '') renderHome();
+    if (name === '') renderHome(); else pausarCanivete();
     if (name === 'orcamento') openOrcamento();
     if (name === 'orcamentos') renderHistorico();
   }
@@ -194,14 +194,26 @@
     $('tile-orc-count').textContent = n ? n + ' neste aparelho' : 'Histórico deste aparelho';
   }
 
-  // Canivete do logo: a lâmina abre ao chegar na tela inicial e a cada toque.
+  // Canivete 3D: carrega depois da página (script com defer), gira e abre.
+  // Pausa fora da tela inicial e com o app em segundo plano, para poupar bateria.
+  var canivete = null;
   function abrirCanivete() {
-    var m = $('hero-marca');
-    m.classList.remove('abrir');
-    void m.offsetWidth; // reinicia a animação
-    m.classList.add('abrir');
+    if (canivete) { canivete.reiniciar(); canivete.continuar(); return; }
+    if (!window.Canivete3D || abrirCanivete.tentou) return;
+    abrirCanivete.tentou = true;
+    var el = $('canivete3d');
+    try {
+      canivete = window.Canivete3D.montar(el, { aoFalhar: function () {} });
+    } catch (e) { canivete = null; }
+    if (canivete) el.classList.add('pronto');
   }
-  $('hero-marca').addEventListener('click', abrirCanivete);
+  function pausarCanivete() { if (canivete) canivete.pausar(); }
+  $('canivete3d').addEventListener('click', abrirCanivete);
+  window.addEventListener('load', function () { if (rotaAtual === '') abrirCanivete(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pausarCanivete();
+    else if (rotaAtual === '' && canivete) canivete.continuar();
+  });
 
   function atualizarRelogio() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });

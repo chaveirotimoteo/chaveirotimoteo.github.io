@@ -18,8 +18,9 @@ luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
 ícone 3D na Central). Fonte **Exo 2** para textos e valores (números largos,
 fáceis de ler) e Orbitron só no relógio, guardadas em `shared/fonts/`
 (funcionam sem internet). Na tela inicial fica o **canivete 3D** (chave
-canivete do Gol G5, 3 botões) que gira e abre a lâmina, com o nome da loja
-escrito embaixo. Toque nele para ver de novo. O ícone da Central (celular e
+canivete do Gol G5, 3 botões, sem marca): a lâmina abre, gira, fecha, o
+botão de travar é apertado e a luz do alarme pisca, gira de novo e repete.
+O nome da loja fica escrito embaixo. Toque nele para ver de novo. O ícone da Central (celular e
 navegador) é o mesmo canivete.
 
 Peças comuns em `shared/`:

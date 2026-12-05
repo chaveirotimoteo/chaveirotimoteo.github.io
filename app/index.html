@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chaveiro Timóteo</title>
+<meta name="theme-color" content="#0a0a0b">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png?v=1">
+<link rel="apple-touch-icon" href="icons/icon-192.png?v=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="../shared/futuro.css?v=1">
+<link rel="stylesheet" href="assets/central.css?v=1">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <button class="back-btn" id="back-btn" aria-label="Voltar para o início" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <img class="brand-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo"><span class="brand-sep"></span>
+    <div class="brand-text">
+      <h1 id="screen-title">Central</h1>
+      <p class="tagline" id="tagline">Central da equipe</p>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ===== Início ===== -->
+  <section class="screen" id="screen-home">
+    <div class="hero">
+      <div class="hero-ring"></div>
+      <img class="hero-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo — desde 2004">
+      <div class="hero-hud">
+        <span class="hud-clock" id="clock">--:--</span>
+        <span class="hud-sep"></span>
+        <span class="hello" id="hello"></span>
+      </div>
+    </div>
+    <div class="tiles">
+      <a class="tile tile-hero" href="#orcamento">
+        <span class="tile-num">01</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Novo orçamento</span>
+          <span class="tile-sub">Gera o PDF e envia no WhatsApp do cliente</span>
+        </span>
+      </a>
+
+      <a class="tile" href="../tabelachaveirotimoteo/">
+        <span class="tile-num">02</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 6.5c0-2-2.2-3-5-3s-5 1.2-5 3.5 2.5 3 5 3.5 5 1.4 5 3.7-2.2 3.6-5 3.6-5-1-5-3"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Tabela de valores</span>
+          <span class="tile-sub">Preços dos serviços</span>
+        </span>
+      </a>
+
+      <a class="tile" href="../socorro/?livro=comercial">
+        <span class="tile-num">03</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Serviços</span>
+          <span class="tile-sub">Horário comercial</span>
+        </span>
+      </a>
+
+      <a class="tile" href="../socorro/">
+        <span class="tile-num">04</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Socorros</span>
+          <span class="tile-sub">Fora do horário</span>
+        </span>
+      </a>
+
+      <a class="tile" href="../moto/">
+        <span class="tile-num">05</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5"/><path d="M14 9l-1-3h3"/><path d="M9 9 7.5 6H5"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Controle da frota</span>
+          <span class="tile-sub">Moto: diário, abastecimento</span>
+        </span>
+      </a>
+
+      <a class="tile" href="#orcamentos">
+        <span class="tile-num">06</span>
+        <span class="tile-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </span>
+        <span class="tile-text">
+          <span class="tile-title">Orçamentos enviados</span>
+          <span class="tile-sub" id="tile-orc-count">Histórico deste aparelho</span>
+        </span>
+      </a>
+    </div>
+
+    <button class="link-btn" id="go-empresa">Dados da empresa no PDF</button>
+  </section>
+
+  <!-- ===== Novo orçamento ===== -->
+  <section class="screen" id="screen-orcamento" hidden>
+    <div class="card">
+      <div class="card-title">Cliente</div>
+      <div class="field">
+        <label for="o-nome">Nome *</label>
+        <input type="text" id="o-nome" placeholder="Nome do cliente" autocomplete="off" autocapitalize="words">
+      </div>
+      <div class="field">
+        <label for="o-whats">WhatsApp *</label>
+        <input type="tel" id="o-whats" placeholder="(19) 99999-9999" inputmode="tel" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="o-endereco">Endereço</label>
+        <input type="text" id="o-endereco" placeholder="Rua, número, bairro" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="o-ref">Veículo / local</label>
+        <input type="text" id="o-ref" placeholder="Ex.: Fiat Uno 2012, porta da cozinha..." autocomplete="off">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Serviços e peças</div>
+      <div id="o-itens"></div>
+      <div class="btn-row two">
+        <button class="btn secondary" id="o-add-tabela" type="button">Buscar na tabela</button>
+        <button class="btn secondary" id="o-add-item" type="button">+ Item avulso</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Condições</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="o-desconto">Desconto (R$)</label>
+          <input type="text" id="o-desconto" inputmode="decimal" placeholder="0,00">
+        </div>
+        <div class="field">
+          <label for="o-validade">Validade (dias)</label>
+          <input type="number" id="o-validade" inputmode="numeric" min="1" step="1">
+        </div>
+      </div>
+      <div class="field">
+        <label>Formas de pagamento aceitas <span class="label-hint">(toque para marcar)</span></label>
+        <div class="chip-grid multi" id="o-pagamento"></div>
+      </div>
+      <div class="field">
+        <label>Nota fiscal (NF-e)</label>
+        <div class="segmented" id="o-nfe">
+          <button type="button" data-value="Não">Não</button>
+          <button type="button" data-value="Sim">Sim</button>
+        </div>
+      </div>
+      <div class="field" id="o-cnpj-wrap" hidden>
+        <label for="o-cnpj">CNPJ (ou CPF) do cliente para a nota</label>
+        <input type="text" id="o-cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off">
+        <p class="hint">Opcional: pode gerar o orçamento sem o CNPJ.</p>
+      </div>
+      <div class="field">
+        <label for="o-prazo">Prazo de execução</label>
+        <input type="text" id="o-prazo" placeholder="Ex.: na hora, 1 dia útil..." autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="o-obs">Observações</label>
+        <textarea id="o-obs" rows="3" placeholder="Aparece no PDF para o cliente"></textarea>
+      </div>
+    </div>
+
+    <div class="total-bar">
+      <div>
+        <div class="total-label">Total</div>
+        <div class="total-value" id="o-total">R$ 0,00</div>
+      </div>
+      <button class="btn" id="o-gerar" type="button">Gerar PDF</button>
+    </div>
+    <div id="o-status"></div>
+  </section>
+
+  <!-- ===== Histórico de orçamentos ===== -->
+  <section class="screen" id="screen-orcamentos" hidden>
+    <div class="field search-field">
+      <input type="search" id="h-busca" placeholder="Buscar por cliente, telefone ou serviço..." autocomplete="off">
+    </div>
+    <div id="h-lista"></div>
+    <p class="hint center">Os orçamentos ficam salvos neste aparelho. O registro para o cliente é o PDF enviado na conversa do WhatsApp.</p>
+  </section>
+
+  <!-- ===== Dados da empresa ===== -->
+  <section class="screen" id="screen-empresa" hidden>
+    <div class="card">
+      <p class="hint">Estes dados aparecem no cabeçalho e no rodapé do orçamento. Ficam salvos neste aparelho.</p>
+      <div id="empresa-form"></div>
+      <div class="btn-row two">
+        <button class="btn secondary" id="e-restaurar" type="button">Restaurar padrão</button>
+        <button class="btn" id="e-salvar" type="button">Salvar</button>
+      </div>
+      <div id="e-status"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===== Modal: buscar na tabela de valores ===== -->
+<div class="modal-backdrop" id="modal-tabela">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Tabela de valores</h2>
+      <button class="icon-btn" data-close>&times;</button>
+    </div>
+    <div class="modal-search">
+      <input type="search" id="t-busca" placeholder="Ex.: canivete ford ka, abertura..." autocomplete="off">
+    </div>
+    <div class="modal-body" id="t-lista"></div>
+  </div>
+</div>
+
+<!-- ===== Modal: enviar orçamento ===== -->
+<div class="modal-backdrop" id="modal-enviar">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Orçamento pronto</h2>
+      <button class="icon-btn" data-close>&times;</button>
+    </div>
+    <div class="modal-body" id="enviar-body"></div>
+  </div>
+</div>
+
+<script src="assets/empresa.js"></script>
+<script src="assets/pdf.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

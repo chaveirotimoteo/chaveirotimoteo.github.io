@@ -341,3 +341,11 @@ main{padding:14px 16px calc(var(--nav-altura) + env(safe-area-inset-bottom) + 24
   .kpis{grid-template-columns:repeat(3,1fr);}
 }
 .faixa-media .faixa-nota{display:block;font-size:.74rem;color:var(--muted);margin-top:3px;}
+
+/* Botão que volta para a Central (app/), onde ficam todos os apps. */
+.home-link{
+  flex:0 0 auto;width:36px;height:36px;border-radius:50%;
+  background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+  display:flex;align-items:center;justify-content:center;text-decoration:none;
+}
+.home-link:active{border-color:var(--primary);}

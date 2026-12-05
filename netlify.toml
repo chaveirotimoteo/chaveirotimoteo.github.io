@@ -5,12 +5,14 @@
   publish = "."
   command = ""
 
-# Este site é o painel de socorros: a raiz vai direto para o app, em vez de
-# cair na página de redirecionamento herdada do GitHub Pages.
+# A raiz abre a Central (app/), a tela inicial com todos os apps da equipe,
+# em vez de cair na página de redirecionamento herdada do GitHub Pages.
+# Os endereços antigos (/socorro/, /moto/, /tabelachaveirotimoteo/) seguem
+# funcionando normalmente.
 # (force = true para ter precedência sobre o index.html da raiz.)
 [[redirects]]
   from = "/"
-  to = "/socorro/"
+  to = "/app/"
   status = 302
   force = true
 
@@ -42,3 +44,19 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
+
+# A Central também é de uso interno. Como a moto, precisa abrir sem sinal
+# (o orçamento é feito na rua), então "no-cache" e não "no-store". Os
+# orçamentos ficam só no aparelho; nada de cliente passa pelo servidor.
+[[headers]]
+  for = "/app/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
+# Código de teste: fica no repositório, mas não precisa ser servido.
+[[redirects]]
+  from = "/testes/*"
+  to = "/404.html"
+  status = 404
+  force = true

@@ -1,6 +1,11 @@
 /**
- * Chaveiro Timóteo — Controle de Socorro
+ * Chaveiro Timóteo — Controle de Socorro e de Serviços (horário comercial)
  * Backend em Google Apps Script.
+ *
+ * Dois "livros" na mesma planilha, com a mesma equipe e o mesmo login:
+ *   - socorro:   aba "Socorros"  — atendimentos fora do horário comercial
+ *   - comercial: aba "Comercial" — serviços do horário comercial
+ * O app manda em cada pedido qual livro está usando (campo "livro").
  *
  * Autenticação: cada pedido traz um "crachá" (ID token) emitido pelo Google
  * quando a pessoa faz login no app. Este script confere o crachá direto com
@@ -12,7 +17,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-08-28-2';
+var CODE_VERSION = '2026-12-06-1';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -29,16 +34,58 @@ var CLIENT_ID = '725408565457-tva4ijg1dvu1mdfb0tcvj0d87fml43k2.apps.googleuserco
 // cadastrar o resto da equipe pela tela de administração do app.
 var BOOTSTRAP_ADMIN = 'willliantimoteo@gmail.com';
 
-var SHEET_NAME = 'Socorros';
 var USERS_SHEET = 'Usuarios';
-var PHOTOS_FOLDER = 'Socorro - Fotos';
+
+// Cada livro tem a sua aba e a sua pasta de fotos. Pedidos sem "livro"
+// (versões antigas do app) caem no socorro, como sempre foi.
+var LIVROS = {
+  socorro: { sheet: 'Socorros', photos: 'Socorro - Fotos' },
+  comercial: { sheet: 'Comercial', photos: 'Comercial - Fotos' },
+};
+var PHOTOS_FOLDER = LIVROS.socorro.photos; // usado no diagnóstico
+
+function getLivro(nome) {
+  var key = nome ? String(nome) : 'socorro';
+  if (!LIVROS[key]) throw new Error('Livro desconhecido: ' + key);
+  return LIVROS[key];
+}
 
 var COLUMNS = [
   'ID', 'Criado em', 'Técnico', 'Categoria', 'Tipo', 'Cliente', 'Telefone',
   'Endereço', 'Descrição', 'Valor orçado', 'Valor final', 'Status',
   'Previsão de finalização', 'Data de finalização', 'Fotos', 'Observações',
-  'Atualizado em', 'Atualizado por',
+  'Atualizado em', 'Atualizado por', 'Local',
+  'Forma de pagamento', 'NF-e', 'CNPJ NF-e',
 ];
+
+// Opções fechadas, iguais às do app: registro preciso, sem variações de
+// escrita ("cartao", "Crédito", "cred 2x"...) que atrapalham somar depois.
+var FORMAS_PAGAMENTO = ['Pix', 'Dinheiro', 'Débito', 'Crédito 1x', 'Crédito 2x', 'Crédito 3x', 'Boleto'];
+var NFE_OPCOES = ['Sim', 'Não'];
+
+function validarPagamento(data) {
+  if (data.formaPagamento && FORMAS_PAGAMENTO.indexOf(data.formaPagamento) < 0) {
+    throw new Error('Forma de pagamento inválida: ' + data.formaPagamento);
+  }
+  if (data.nfe && NFE_OPCOES.indexOf(data.nfe) < 0) {
+    throw new Error('Valor de NF-e inválido: ' + data.nfe);
+  }
+}
+
+// O Sheets transforma texto só com dígitos em número: telefone e CNPJ
+// perderiam o zero da frente ou virariam notação científica. CNPJ/CPF com
+// a quantidade certa de dígitos ganham a máscara; o resto vai como texto.
+function textoSeguro(v) {
+  var s = String(v == null ? '' : v).trim();
+  var d = s.replace(/\D/g, '');
+  if (d.length === 14 && /^[\d.\/\-\s]+$/.test(s)) {
+    return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  }
+  if (d.length === 11 && /^[\d.\-\s]+$/.test(s) && s.indexOf('-') === s.length - 3) {
+    return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  }
+  return /^\+?\d+$/.test(s) ? "'" + s : s;
+}
 
 var USER_COLUMNS = ['E-mail', 'Nome', 'Perfil', 'Ativo', 'Criado em'];
 
@@ -108,26 +155,31 @@ function handleRequest(e) {
     var identity = verifyIdToken(body.idToken);
     var user = requireActiveUser(identity);
 
+    var livro = getLivro(body.livro);
+
     switch (body.action) {
       case 'session':
-        out = { ok: true, user: user };
+        // "livros" avisa ao app quais livros este backend conhece: um app
+        // novo falando com um backend antigo recusa usar o livro comercial,
+        // em vez de gravar serviços comerciais na aba dos socorros.
+        out = { ok: true, user: user, livros: Object.keys(LIVROS), versao: CODE_VERSION };
         break;
       case 'list':
-        var lista = listServices(body.historico === true);
+        var lista = listServices(livro, body.historico === true);
         out = { ok: true, items: lista.items, ocultos: lista.ocultos, user: user };
         break;
       case 'create':
-        out = { ok: true, item: createService(body.data || {}, user) };
+        out = { ok: true, item: createService(livro, body.data || {}, user) };
         break;
       case 'setStatus':
-        out = { ok: true, item: setStatus(body.id, body.status, body.data || {}, user) };
+        out = { ok: true, item: setStatus(livro, body.id, body.status, body.data || {}, user) };
         break;
       case 'photo':
         out = { ok: true, photo: readPhoto(body.fileId) };
         break;
       case 'edit':
         requireAdmin(user);
-        out = { ok: true, item: editService(body.id, body.data || {}, user) };
+        out = { ok: true, item: editService(livro, body.id, body.data || {}, user) };
         break;
       case 'listUsers':
         requireAdmin(user);
@@ -210,13 +262,21 @@ function requireAdmin(user) {
 
 // ===================== Planilhas =====================
 
-function getSheet() {
+function getSheet(livro) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
+  var sheet = ss.getSheetByName(livro.sheet);
+  if (!sheet) sheet = ss.insertSheet(livro.sheet);
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(COLUMNS);
     sheet.setFrozenRows(1);
+    return sheet;
+  }
+  // Abas criadas por versões antigas não têm as colunas novas (ex.: "Local"):
+  // acrescenta no fim, sem mexer nas que já existem.
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var faltando = COLUMNS.filter(function (c) { return header.indexOf(c) < 0; });
+  if (faltando.length) {
+    sheet.getRange(1, header.length + 1, 1, faltando.length).setValues([faltando]);
   }
   return sheet;
 }
@@ -332,6 +392,10 @@ function rowToObject(header, row) {
     observacoes: obj['Observações'],
     atualizadoEm: obj['Atualizado em'],
     atualizadoPor: obj['Atualizado por'],
+    local: obj['Local'] || '',
+    formaPagamento: obj['Forma de pagamento'] || '',
+    nfe: obj['NF-e'] || '',
+    cnpjNfe: obj['CNPJ NF-e'] || '',
   };
 }
 
@@ -343,8 +407,8 @@ function rowToObject(header, row) {
  * cresce. Pendentes e devedores nunca são ocultados, por mais antigos que
  * sejam: são trabalho em aberto e dinheiro a receber.
  */
-function listServices(incluirHistorico) {
-  var sheet = getSheet();
+function listServices(livro, incluirHistorico) {
+  var sheet = getSheet(livro);
   var values = sheet.getDataRange().getValues();
   var header = values[0];
 
@@ -386,25 +450,47 @@ function findRowById(sheet, id) {
   return -1;
 }
 
-function createService(data, user) {
-  var sheet = getSheet();
+function createService(livro, data, user) {
+  validarPagamento(data);
+  var sheet = getSheet(livro);
   var id = Utilities.getUuid();
   var now = new Date();
-  var fotoIds = savePhotos(data.fotos);
+  var fotoIds = savePhotos(livro, data.fotos);
 
-  sheet.appendRow([
-    id, now, user.nome || user.email, data.categoria || '', data.tipo || '',
-    data.clienteNome || '', data.clienteTelefone || '', data.endereco || '',
-    data.descricao || '', data.valorOrcado || '', '', 'Pendente',
-    data.previsao || '', '', fotoIds.join(','), data.observacoes || '',
-    now, user.nome || user.email,
-  ]);
+  var valores = {
+    'ID': id,
+    'Criado em': now,
+    'Técnico': user.nome || user.email,
+    'Categoria': data.categoria || '',
+    'Tipo': data.tipo || '',
+    'Cliente': data.clienteNome || '',
+    'Telefone': textoSeguro(data.clienteTelefone),
+    'Endereço': data.endereco || '',
+    'Descrição': data.descricao || '',
+    'Valor orçado': data.valorOrcado || '',
+    'Status': 'Pendente',
+    'Previsão de finalização': data.previsao || '',
+    'Fotos': fotoIds.join(','),
+    'Observações': data.observacoes || '',
+    'Atualizado em': now,
+    'Atualizado por': user.nome || user.email,
+    'Local': data.local || '',
+    'Forma de pagamento': data.formaPagamento || '',
+    'NF-e': data.nfe || '',
+    'CNPJ NF-e': data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '',
+  };
+  // Grava pelo nome da coluna, não pela posição: assim a linha sai certa
+  // mesmo que alguém tenha reordenado as colunas da planilha.
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  sheet.appendRow(header.map(function (h) { return valores[h] !== undefined ? valores[h] : ''; }));
 
   return { id: id, status: 'Pendente' };
 }
 
-function setStatus(id, status, data, user) {
-  var sheet = getSheet();
+function setStatus(livro, id, status, data, user) {
+  if (['Pendente', 'Devedor', 'Finalizado'].indexOf(status) < 0) throw new Error('Status inválido.');
+  validarPagamento(data);
+  var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
   var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -416,9 +502,16 @@ function setStatus(id, status, data, user) {
     if (data.valorFinal !== undefined && data.valorFinal !== '' && data.valorFinal !== null) {
       sheet.getRange(row, col('Valor final')).setValue(data.valorFinal);
     }
+    // Pagamento e nota são confirmados ao finalizar (ou ao marcar devedor,
+    // com a forma combinada). Só grava o que veio preenchido.
+    if (data.formaPagamento) sheet.getRange(row, col('Forma de pagamento')).setValue(data.formaPagamento);
+    if (data.nfe) {
+      sheet.getRange(row, col('NF-e')).setValue(data.nfe);
+      sheet.getRange(row, col('CNPJ NF-e')).setValue(data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '');
+    }
   }
 
-  var novasFotos = savePhotos(data.fotos);
+  var novasFotos = savePhotos(livro, data.fotos);
   if (novasFotos.length) {
     var atual = sheet.getRange(row, col('Fotos')).getValue();
     sheet.getRange(row, col('Fotos')).setValue((atual ? atual + ',' : '') + novasFotos.join(','));
@@ -429,8 +522,11 @@ function setStatus(id, status, data, user) {
   return { id: id, status: status };
 }
 
-function editService(id, data, user) {
-  var sheet = getSheet();
+function editService(livro, id, data, user) {
+  validarPagamento(data);
+  if (data.clienteTelefone !== undefined) data.clienteTelefone = textoSeguro(data.clienteTelefone);
+  if (data.cnpjNfe !== undefined) data.cnpjNfe = data.nfe === 'Não' ? '' : textoSeguro(data.cnpjNfe);
+  var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
   var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -441,6 +537,7 @@ function editService(id, data, user) {
     clienteNome: 'Cliente', clienteTelefone: 'Telefone', endereco: 'Endereço',
     descricao: 'Descrição', valorOrcado: 'Valor orçado', valorFinal: 'Valor final',
     status: 'Status', previsao: 'Previsão de finalização', observacoes: 'Observações',
+    local: 'Local', formaPagamento: 'Forma de pagamento', nfe: 'NF-e', cnpjNfe: 'CNPJ NF-e',
   };
   Object.keys(map).forEach(function (key) {
     if (data[key] !== undefined) sheet.getRange(row, col(map[key])).setValue(data[key]);
@@ -464,9 +561,9 @@ function getOrCreateFolder(name) {
  * O app não usa o link do Drive: pede o conteúdo por aqui, e só entrega a
  * quem já passou pela verificação de login acima.
  */
-function savePhotos(fotos) {
+function savePhotos(livro, fotos) {
   if (!fotos || !fotos.length) return [];
-  var folder = getOrCreateFolder(PHOTOS_FOLDER);
+  var folder = getOrCreateFolder(livro.photos);
   var ids = [];
   fotos.forEach(function (f) {
     try {

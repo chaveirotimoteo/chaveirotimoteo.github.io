@@ -19,7 +19,7 @@
 
   // Cole aqui a URL /exec da implantação do Apps Script da planilha de
   // preços. Vazio = usa só o data.json do site, como antes.
-  var PLANILHA_URL = '';
+  var PLANILHA_URL = 'https://script.google.com/macros/s/AKfycbwd5r1RRPL_UT0Nz9Q2l93Ln3Kw7zcQdBSbwEdxLhmoYXe0IM7fKwqWTn32N53L5gEZ/exec';
 
   var CHAVE_CACHE = 'tabela-precos-cache';
   var base = (document.currentScript && document.currentScript.src) || location.href;

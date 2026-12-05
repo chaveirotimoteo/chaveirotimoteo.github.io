@@ -1,4 +1,4 @@
-const CACHE = 'precos-v5';
+const CACHE = 'precos-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -15,7 +15,7 @@ const ASSETS = [
   '../shared/fonts/exo-2-latin-700-normal.woff2',
   '../shared/fonts/exo-2-latin-800-normal.woff2',
   '../shared/fonts/orbitron-latin-800-normal.woff2',
-  '../shared/tabela-fonte.js?v=1',
+  '../shared/tabela-fonte.js?v=2',
   '../shared/reportar.js?v=1',
   './assets/app.js?v=2',
 ];

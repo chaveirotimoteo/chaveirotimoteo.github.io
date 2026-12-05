@@ -17,11 +17,11 @@ Visual: tema comum a todos os apps em `shared/futuro.css` (fundo escuro com
 luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
 ícone 3D na Central). Fonte **Exo 2** para textos e valores (números largos,
 fáceis de ler) e Orbitron só no relógio, guardadas em `shared/fonts/`
-(funcionam sem internet). Na tela inicial fica o **canivete 3D** (chave
-canivete do Gol G5, 3 botões, sem marca): a lâmina abre, gira, fecha, o
-botão de travar é apertado e a luz do alarme pisca, gira de novo e repete.
-O nome da loja fica escrito embaixo. Toque nele para ver de novo. O ícone da Central (celular e
-navegador) é o mesmo canivete.
+(funcionam sem internet). Na tela inicial fica a **chave presencial (foto
+real)** girando: o botão de travar acende, um brilho passa pelo cromado e ela
+dá uma volta mostrando o verso (animação só em CSS, em `app/assets/central.css`,
+fotos em `shared/chave/`). O nome da loja fica escrito embaixo e o ícone da
+Central (celular e navegador) é a mesma chave.
 
 Peças comuns em `shared/`:
 
@@ -29,7 +29,6 @@ Peças comuns em `shared/`:
 |---|---|
 | `veiculo.js` | Carro/Moto, **placa** no padrão Mercosul, marca, modelo e ano. A placa puxa marca/modelo/ano de registros anteriores (orçamentos do aparelho e serviços/socorros da planilha). Consulta em Detran/Senatran não é aberta ao público, por isso não é usada. |
 | `reportar.js` | Botão discreto **Reportar** no fim de toda tela. O relato vai para a aba `Reportes` da planilha dos socorros; sem internet, oferece mandar pelo WhatsApp da loja. |
-| `canivete3d.js` | Canivete 3D da tela inicial (three.js, licença MIT, embutido). O código-fonte legível está em `canivete3d/canivete3d.src.js`, com o comando para gerar de novo. `canivete.png` aparece enquanto carrega ou se o aparelho não tiver 3D. |
 | `tabela-fonte.js` | De onde vem a tabela de preços: planilha ao vivo → `data.json` do site → última salva no aparelho. |
 
 ## Orçamento

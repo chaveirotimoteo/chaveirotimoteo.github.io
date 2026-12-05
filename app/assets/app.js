@@ -538,28 +538,30 @@
   }
 
   // O logo vai para o PDF como JPEG sobre fundo preto, igual à faixa do
-  // cabeçalho. Usa assets/logo-pdf.png se existir; senão, o logo.svg.
+  // cabeçalho. O oficial é assets/logo-pdf.png (já traz o nome da empresa);
+  // se faltar, usa a chave do logo.svg e escreve o nome ao lado.
   function carregarLogo() {
     if (logoCache) return Promise.resolve(logoCache);
-    var tamanho = 360;
-    function desenhar(img) {
+    function desenhar(img, completo) {
+      var escala = Math.max(1, 800 / (img.naturalWidth || 400));
+      var w = Math.round((img.naturalWidth || 360) * escala);
+      var h = Math.round((img.naturalHeight || 360) * escala);
       var c = document.createElement('canvas');
-      c.width = c.height = tamanho;
+      c.width = w;
+      c.height = h;
       var ctx = c.getContext('2d');
       ctx.fillStyle = '#0a0a0b';
-      ctx.fillRect(0, 0, tamanho, tamanho);
-      var r = Math.min(tamanho / (img.naturalWidth || tamanho), tamanho / (img.naturalHeight || tamanho));
-      var w = (img.naturalWidth || tamanho) * r, h = (img.naturalHeight || tamanho) * r;
-      ctx.drawImage(img, (tamanho - w) / 2, (tamanho - h) / 2, w, h);
-      logoCache = { data: binaryFromDataUrl(c.toDataURL('image/jpeg', 0.92)), w: tamanho, h: tamanho };
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      logoCache = { data: binaryFromDataUrl(c.toDataURL('image/jpeg', 0.92)), w: w, h: h, completo: completo };
       return logoCache;
     }
-    return carregarImagem('assets/logo-pdf.png?v=1').then(desenhar).catch(function () {
+    return carregarImagem('assets/logo-pdf.png?v=2').then(function (img) { return desenhar(img, true); }).catch(function () {
       return fetch('assets/logo.svg').then(function (r) { return r.text(); }).then(function (svg) {
         // Tamanho explícito: sem ele alguns navegadores desenham o SVG pequeno.
-        svg = svg.replace('<svg ', '<svg width="' + tamanho + '" height="' + tamanho + '" ');
+        svg = svg.replace('<svg ', '<svg width="360" height="360" ');
         return carregarImagem('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
-      }).then(desenhar);
+      }).then(function (img) { return desenhar(img, false); });
     }).catch(function () { return null; });
   }
 
@@ -583,20 +585,34 @@
     // --- Cabeçalho ---
     doc.rect(0, 0, W, 122, '#0a0a0b');
     doc.rect(0, 122, W, 4, GOLD);
-    var tx = M;
-    if (logo) {
-      doc.image(logo.data, logo.w, logo.h, M - 6, 22, 80, 80);
-      tx = M + 86;
-    }
-    doc.text(emp.nome || 'Chaveiro Timóteo', tx, 56, { size: 20, bold: true, color: GOLD });
-    if (emp.slogan) doc.text(emp.slogan, tx, 72, { size: 9.5, color: '#c9c9c0' });
     var contatos = [
       [emp.telefone ? 'WhatsApp ' + emp.telefone : '', emp.instagram].filter(Boolean).join('   ·   '),
       emp.endereco || '',
       [emp.razaoSocial, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join('   ·   '),
     ].filter(Boolean);
-    contatos.forEach(function (c, i) {
-      doc.text(c, tx, 87 + i * 11, { size: 8.5, color: '#a5a59d' });
+    var tx = M, cy;
+    if (logo && logo.completo) {
+      // Logo oficial, com o nome escrito: ocupa a esquerda e os dados vão ao lado.
+      var lh = 100, lw = lh * logo.w / logo.h;
+      doc.image(logo.data, logo.w, logo.h, M - 8, 11, lw, lh);
+      tx = M - 8 + lw + 10;
+      if (emp.slogan) doc.text(emp.slogan, tx, 54, { size: 9.5, color: '#c9c9c0' });
+      cy = emp.slogan ? 71 : 58;
+    } else {
+      if (logo) {
+        doc.image(logo.data, logo.w, logo.h, M - 6, 22, 80, 80);
+        tx = M + 86;
+      }
+      doc.text(emp.nome || 'Chaveiro Timóteo', tx, 56, { size: 20, bold: true, color: GOLD });
+      if (emp.slogan) doc.text(emp.slogan, tx, 72, { size: 9.5, color: '#c9c9c0' });
+      cy = 87;
+    }
+    // Não pode invadir o bloco "ORÇAMENTO / datas" da direita.
+    var maxW = R - 100 - tx;
+    var linhasContato = [];
+    contatos.forEach(function (c) { linhasContato = linhasContato.concat(P.wrap(c, 8.5, false, maxW)); });
+    linhasContato.slice(0, 5).forEach(function (c, i) {
+      doc.text(c, tx, cy + i * 11, { size: 8.5, color: '#a5a59d' });
     });
 
     doc.text('ORÇAMENTO', R, 50, { size: 17, bold: true, color: '#ffffff', align: 'right' });

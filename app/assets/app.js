@@ -1,0 +1,885 @@
+/**
+ * Chaveiro Timóteo — Central da equipe.
+ *
+ * A tela inicial reúne todos os apps da empresa. Os que já existiam
+ * (tabela, socorro, moto) continuam nas próprias pastas e são abertos daqui;
+ * o orçamento rápido mora neste arquivo.
+ *
+ * O orçamento funciona 100% no aparelho, sem internet e sem login: é feito
+ * na rua, olhando o carro. O PDF é gerado no próprio celular (assets/pdf.js)
+ * e o registro para o cliente é o arquivo enviado na conversa do WhatsApp.
+ * Uma cópia dos dados fica no histórico deste aparelho, para reenviar ou
+ * reaproveitar depois.
+ */
+(function () {
+  'use strict';
+
+  var TABELA_URL = '../tabelachaveirotimoteo/data.json';
+  var KEY_HIST = 'orcamentos';
+  var KEY_DRAFT = 'orcamento-rascunho';
+  var KEY_EMPRESA = 'empresa';
+  var MAX_HIST = 300;
+
+  var money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ===== Utilidades =====
+  function escapeHtml(str) {
+    return (str == null ? '' : String(str)).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function normalize(str) {
+    return (str || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
+  // Aceita "150", "150,50", "1.234,56", "R$ 80" e também "150.5".
+  function parseMoney(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    var s = String(v || '').replace(/[R$\s]/g, '');
+    if (!s) return 0;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+  }
+
+  function moneyInput(n) {
+    return n ? n.toFixed(2).replace('.', ',') : '';
+  }
+
+  function setStatus(el, msg, kind) {
+    el.innerHTML = msg ? '<div class="status ' + kind + '">' + escapeHtml(msg) + '</div>' : '';
+  }
+
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString('pt-BR');
+  }
+
+  function formatDateTime(d) {
+    var x = new Date(d);
+    return x.toLocaleDateString('pt-BR') + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addDays(d, n) {
+    var x = new Date(d);
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+
+  function loadJson(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key));
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Número de WhatsApp no formato internacional, só dígitos (55 + DDD + número).
+  function whatsNumber(raw) {
+    var d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (d.length === 10 || d.length === 11) d = '55' + d;
+    if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) return d;
+    return '';
+  }
+
+  function formatPhone(raw) {
+    var d = String(raw || '').replace(/\D/g, '');
+    if (d.indexOf('55') === 0 && d.length > 11) d = d.slice(2);
+    if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+    return raw || '';
+  }
+
+  function slug(str) {
+    return normalize(str).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'cliente';
+  }
+
+  function firstName(nome) {
+    return String(nome || '').trim().split(/\s+/)[0] || '';
+  }
+
+  function empresa() {
+    return Object.assign({}, window.EMPRESA_PADRAO || {}, loadJson(KEY_EMPRESA, {}));
+  }
+
+  // ===== Navegação entre telas =====
+  var SCREENS = {
+    '': { el: 'screen-home', tagline: 'Central da equipe' },
+    orcamento: { el: 'screen-orcamento', tagline: 'Novo orçamento' },
+    orcamentos: { el: 'screen-orcamentos', tagline: 'Orçamentos enviados' },
+    empresa: { el: 'screen-empresa', tagline: 'Dados da empresa' },
+  };
+  var veioDoInicio = false;
+  var rotaAtual = null;
+
+  function route() {
+    var name = location.hash.replace(/^#\/?/, '');
+    if (!SCREENS[name]) name = '';
+    if (rotaAtual === '' && name !== '') veioDoInicio = true;
+    if (name === '') veioDoInicio = false;
+    rotaAtual = name;
+
+    Object.keys(SCREENS).forEach(function (k) {
+      $(SCREENS[k].el).hidden = k !== name;
+    });
+    $('tagline').textContent = SCREENS[name].tagline;
+    $('back-btn').hidden = name === '';
+    document.querySelectorAll('.modal-backdrop.open').forEach(closeModal);
+    window.scrollTo(0, 0);
+
+    if (name === '') renderHome();
+    if (name === 'orcamento') openOrcamento();
+    if (name === 'orcamentos') renderHistorico();
+    if (name === 'empresa') renderEmpresa();
+  }
+
+  $('back-btn').addEventListener('click', function () {
+    if (veioDoInicio) history.back();
+    else location.hash = '';
+  });
+
+  // ===== Início =====
+  function renderHome() {
+    var h = new Date().getHours();
+    var saudacao = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+    var dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('hello').textContent = saudacao + ' · ' + dia;
+
+    var n = loadJson(KEY_HIST, []).length;
+    $('tile-orc-count').textContent = n ? n + ' neste aparelho' : 'Histórico deste aparelho';
+  }
+
+  $('go-empresa').addEventListener('click', function () { location.hash = 'empresa'; });
+
+  // ===== Orçamento: formulário =====
+  var orc = null; // rascunho em edição
+
+  function novoRascunho() {
+    var emp = empresa();
+    return {
+      nome: '', whats: '', endereco: '', referencia: '',
+      itens: [],
+      desconto: 0,
+      validadeDias: Number(emp.validadeDias) || 7,
+      pagamento: emp.pagamento || '',
+      prazo: '',
+      obs: '',
+    };
+  }
+
+  function openOrcamento() {
+    orc = loadJson(KEY_DRAFT, null) || novoRascunho();
+    fillForm();
+  }
+
+  function fillForm() {
+    $('o-nome').value = orc.nome;
+    $('o-whats').value = orc.whats;
+    $('o-endereco').value = orc.endereco;
+    $('o-ref').value = orc.referencia;
+    $('o-desconto').value = moneyInput(orc.desconto);
+    $('o-validade').value = orc.validadeDias;
+    $('o-pagamento').value = orc.pagamento;
+    $('o-prazo').value = orc.prazo;
+    $('o-obs').value = orc.obs;
+    setStatus($('o-status'), '', '');
+    renderItens();
+  }
+
+  function salvarRascunho() {
+    saveJson(KEY_DRAFT, orc);
+  }
+
+  var CAMPOS = {
+    'o-nome': 'nome', 'o-whats': 'whats', 'o-endereco': 'endereco', 'o-ref': 'referencia',
+    'o-pagamento': 'pagamento', 'o-prazo': 'prazo', 'o-obs': 'obs',
+  };
+  Object.keys(CAMPOS).forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      orc[CAMPOS[id]] = $(id).value;
+      salvarRascunho();
+    });
+  });
+  $('o-desconto').addEventListener('input', function () {
+    orc.desconto = parseMoney($('o-desconto').value);
+    atualizarTotal();
+    salvarRascunho();
+  });
+  $('o-validade').addEventListener('input', function () {
+    orc.validadeDias = Math.max(1, parseInt($('o-validade').value, 10) || 1);
+    salvarRascunho();
+  });
+  $('o-whats').addEventListener('blur', function () {
+    if (whatsNumber($('o-whats').value)) {
+      $('o-whats').value = formatPhone($('o-whats').value);
+      orc.whats = $('o-whats').value;
+      salvarRascunho();
+    }
+  });
+
+  function subtotal(o) {
+    return o.itens.reduce(function (s, it) { return s + (Number(it.qtd) || 0) * (Number(it.valor) || 0); }, 0);
+  }
+
+  function total(o) {
+    return Math.max(0, subtotal(o) - (Number(o.desconto) || 0));
+  }
+
+  function atualizarTotal() {
+    $('o-total').textContent = money.format(total(orc));
+  }
+
+  function renderItens() {
+    var wrap = $('o-itens');
+    wrap.innerHTML = '';
+    if (!orc.itens.length) {
+      wrap.innerHTML = '<p class="hint">Nenhum item ainda. Busque na tabela de valores ou adicione um item avulso.</p>';
+    }
+    orc.itens.forEach(function (it, idx) {
+      var row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML =
+        '<div class="item-head">' +
+          '<textarea rows="1" placeholder="Descrição do serviço ou peça">' + escapeHtml(it.desc) + '</textarea>' +
+          '<button class="icon-btn danger" type="button" title="Remover item">&times;</button>' +
+        '</div>' +
+        '<div class="item-nums">' +
+          '<div><label>Qtd</label><input type="number" inputmode="numeric" min="1" step="1" value="' + (it.qtd || 1) + '"></div>' +
+          '<div><label>Valor (R$)</label><input type="text" inputmode="decimal" placeholder="0,00" value="' + moneyInput(it.valor) + '"></div>' +
+          '<div class="item-total"></div>' +
+        '</div>' +
+        (it.nota ? '<div class="item-note">Tabela: ' + escapeHtml(it.nota) + '</div>' : '');
+
+      var desc = row.querySelector('textarea');
+      var inputs = row.querySelectorAll('input');
+      var totalEl = row.querySelector('.item-total');
+      function refresh() {
+        totalEl.textContent = money.format((Number(it.qtd) || 0) * (Number(it.valor) || 0));
+        atualizarTotal();
+      }
+      function autosize() {
+        desc.style.height = 'auto';
+        desc.style.height = desc.scrollHeight + 2 + 'px';
+      }
+      desc.addEventListener('input', function () { it.desc = desc.value; autosize(); salvarRascunho(); });
+      inputs[0].addEventListener('input', function () { it.qtd = Math.max(0, parseInt(inputs[0].value, 10) || 0); refresh(); salvarRascunho(); });
+      inputs[1].addEventListener('input', function () { it.valor = parseMoney(inputs[1].value); refresh(); salvarRascunho(); });
+      row.querySelector('.icon-btn').addEventListener('click', function () {
+        orc.itens.splice(idx, 1);
+        salvarRascunho();
+        renderItens();
+      });
+      wrap.appendChild(row);
+      refresh();
+      setTimeout(autosize, 0);
+    });
+    atualizarTotal();
+  }
+
+  function addItem(item) {
+    orc.itens.push(Object.assign({ desc: '', qtd: 1, valor: 0, nota: '' }, item));
+    salvarRascunho();
+    renderItens();
+  }
+
+  $('o-add-item').addEventListener('click', function () {
+    addItem({});
+    var areas = $('o-itens').querySelectorAll('textarea');
+    if (areas.length) areas[areas.length - 1].focus();
+  });
+
+  // ===== Busca na tabela de valores =====
+  var tabela = null; // lista achatada dos serviços
+
+  function sentenceCase(str) {
+    var s = String(str || '').toLowerCase();
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function carregarTabela() {
+    if (tabela) return Promise.resolve(tabela);
+    return fetch(TABELA_URL).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      var lista = [];
+      (data.categories || []).forEach(function (cat) {
+        (cat.groups || []).forEach(function (g) {
+          (g.services || []).forEach(function (s) {
+            var fields = s.fields || [];
+            var ano = (fields.find(function (f) { return normalize(f.label) === 'ano'; }) || {}).value || '';
+            var nome = s.name + (s.sub ? ' - ' + s.sub : '');
+            // Itens por veículo ("Ka", "Gol") ganham marca, categoria e ano
+            // para a descrição fazer sentido sozinha no PDF do cliente.
+            var desc = nome;
+            // Marca em caixa alta ("FORD") vira "Ford" no PDF do cliente.
+            var marca = g.name && g.name === g.name.toUpperCase() && g.name.length <= 15
+              ? g.name.toLowerCase().replace(/(^|[\s-])\S/g, function (m) { return m.toUpperCase(); })
+              : g.name;
+            if (s.name.length <= 22 && g.name) {
+              desc = sentenceCase(cat.name) + ' — ' + marca + ' ' + nome + (ano ? ' (' + ano + ')' : '');
+            }
+            var hay = [cat.name, g.name, s.name, s.sub, s.note].concat(fields.map(function (f) { return f.label + ' ' + f.value; }));
+            lista.push({
+              desc: desc,
+              titulo: (g.name && s.name.length <= 22 ? g.name + ' ' : '') + nome,
+              cat: cat.name + (g.name ? ' · ' + g.name : ''),
+              ano: ano,
+              preco: typeof s.price === 'number' ? s.price : 0,
+              precoTexto: typeof s.price === 'number' && s.price > 0 ? money.format(s.price) : (s.price || 'Consultar'),
+              nota: s.note || '',
+              hay: normalize(hay.filter(Boolean).join(' ')),
+            });
+          });
+        });
+      });
+      tabela = lista;
+      return lista;
+    });
+  }
+
+  function anoCasa(token, item) {
+    var nums = (item.ano || '').match(/\d{4}/g);
+    if (!nums) return false;
+    var y = parseInt(token, 10);
+    var vals = nums.map(Number);
+    var max = /atual/i.test(item.ano) ? 9999 : Math.max.apply(null, vals);
+    return y >= Math.min.apply(null, vals) && y <= max;
+  }
+
+  function renderBuscaTabela() {
+    var lista = $('t-lista');
+    if (!tabela) return;
+    var tokens = normalize($('t-busca').value.trim()).split(/\s+/).filter(Boolean);
+    var res = tabela.filter(function (it) {
+      return tokens.every(function (t) {
+        return it.hay.indexOf(t) >= 0 || (/^\d{4}$/.test(t) && anoCasa(t, it));
+      });
+    });
+    if (!tokens.length) res = res.slice(0, 40);
+    if (!res.length) {
+      lista.innerHTML = '<div class="empty">Nada encontrado. Use "+ Item avulso" para digitar.</div>';
+      return;
+    }
+    var extra = res.length > 80 ? '<p class="hint">Mostrando 80 de ' + res.length + '. Digite mais para filtrar.</p>' : '';
+    lista.innerHTML = extra;
+    res.slice(0, 80).forEach(function (it) {
+      var el = document.createElement('div');
+      el.className = 't-item';
+      el.innerHTML =
+        '<div><div class="t-nome">' + escapeHtml(it.titulo) + (it.ano ? ' <span class="t-cat">(' + escapeHtml(it.ano) + ')</span>' : '') + '</div>' +
+        '<div class="t-cat">' + escapeHtml(it.cat) + '</div>' +
+        (it.nota ? '<div class="t-note">' + escapeHtml(it.nota) + '</div>' : '') + '</div>' +
+        '<div class="t-preco">' + escapeHtml(it.precoTexto) + '</div>';
+      el.addEventListener('click', function () {
+        addItem({ desc: it.desc, qtd: 1, valor: it.preco, nota: it.nota });
+        closeModal($('modal-tabela'));
+      });
+      lista.appendChild(el);
+    });
+  }
+
+  $('o-add-tabela').addEventListener('click', function () {
+    openModal($('modal-tabela'));
+    $('t-busca').value = '';
+    $('t-lista').innerHTML = '<div class="empty">Carregando a tabela...</div>';
+    carregarTabela().then(function () {
+      renderBuscaTabela();
+      $('t-busca').focus();
+    }).catch(function () {
+      $('t-lista').innerHTML = '<div class="empty">Não foi possível carregar a tabela (sem internet?). Use "+ Item avulso".</div>';
+    });
+  });
+  $('t-busca').addEventListener('input', renderBuscaTabela);
+
+  // ===== Gerar o orçamento =====
+  function novoNumero(d) {
+    var p = function (n) { return ('0' + n).slice(-2); };
+    var base = String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+    // Dois orçamentos no mesmo minuto ganham um sufixo para não repetir o número.
+    var usados = loadJson(KEY_HIST, []).map(function (o) { return o.numero; });
+    var numero = base, n = 2;
+    while (usados.indexOf(numero) >= 0) numero = base + '-' + n++;
+    return numero;
+  }
+
+  function validar(o) {
+    if (!o.nome.trim()) return 'Informe o nome do cliente.';
+    if (!whatsNumber(o.whats)) return 'Informe o WhatsApp com DDD, ex.: (31) 99999-9999.';
+    var validos = o.itens.filter(function (it) { return it.desc.trim(); });
+    if (!validos.length) return 'Adicione ao menos um serviço ou peça.';
+    if (o.itens.some(function (it) { return it.desc.trim() && !(Number(it.valor) > 0); })) {
+      return 'Há item sem valor. Preencha o valor ou remova o item.';
+    }
+    return '';
+  }
+
+  $('o-gerar').addEventListener('click', function () {
+    var erro = validar(orc);
+    if (erro) return setStatus($('o-status'), erro, 'err');
+
+    var agora = new Date();
+    var registro = JSON.parse(JSON.stringify(orc));
+    registro.itens = registro.itens.filter(function (it) { return it.desc.trim(); });
+    registro.id = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    registro.numero = novoNumero(agora);
+    registro.criadoEm = agora.toISOString();
+    registro.total = total(registro);
+
+    $('o-gerar').disabled = true;
+    setStatus($('o-status'), 'Gerando o PDF...', 'info');
+    gerarPdf(registro).then(function (blob) {
+      var hist = loadJson(KEY_HIST, []);
+      hist.unshift(registro);
+      saveJson(KEY_HIST, hist.slice(0, MAX_HIST));
+      localStorage.removeItem(KEY_DRAFT);
+      orc = novoRascunho();
+      fillForm();
+      abrirEnvio(registro, blob);
+    }).catch(function (err) {
+      setStatus($('o-status'), 'Não foi possível gerar o PDF: ' + (err && err.message ? err.message : err), 'err');
+    }).then(function () {
+      $('o-gerar').disabled = false;
+    });
+  });
+
+  // ===== Enviar =====
+  function mensagemWhats(o) {
+    var emp = empresa();
+    var linhas = [];
+    linhas.push('Olá, ' + firstName(o.nome) + '! Aqui é da ' + (emp.nome || 'Chaveiro Timóteo') + '.');
+    linhas.push('Segue o seu orçamento nº ' + o.numero + ':');
+    linhas.push('');
+    o.itens.forEach(function (it) {
+      var q = Number(it.qtd) > 1 ? it.qtd + 'x ' : '';
+      linhas.push('• ' + q + it.desc + ' — ' + money.format((Number(it.qtd) || 0) * (Number(it.valor) || 0)));
+    });
+    if (Number(o.desconto) > 0) linhas.push('Desconto: -' + money.format(o.desconto));
+    linhas.push('');
+    linhas.push('*Total: ' + money.format(o.total) + '*');
+    linhas.push('Válido até ' + formatDate(addDays(o.criadoEm, Number(o.validadeDias) || 7)) + '.');
+    linhas.push('');
+    linhas.push('O orçamento completo vai em PDF logo abaixo. Qualquer dúvida, é só chamar!');
+    return linhas.join('\n');
+  }
+
+  function nomeArquivo(o) {
+    return 'Orcamento-' + o.numero + '-' + slug(o.nome) + '.pdf';
+  }
+
+  var urlAtual = null;
+
+  function abrirEnvio(o, blob) {
+    var nome = nomeArquivo(o);
+    var file = null;
+    try { file = new File([blob], nome, { type: 'application/pdf' }); } catch (e) { file = null; }
+    var podeCompartilhar = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+
+    if (urlAtual) URL.revokeObjectURL(urlAtual);
+    urlAtual = URL.createObjectURL(blob);
+
+    var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(mensagemWhats(o));
+    var body = $('enviar-body');
+    body.innerHTML =
+      '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
+        '<div class="pdf-name">' + escapeHtml(nome) + '</div>' +
+        '<div class="pdf-meta">' + escapeHtml(o.nome) + ' · ' + escapeHtml(formatPhone(o.whats)) + ' · <b>' + money.format(o.total) + '</b></div>' +
+      '</div></div>' +
+      '<div class="step"><span class="step-n">1</span><span class="step-t">Abra a conversa com o cliente. A mensagem com o resumo já vai escrita, é só enviar.</span></div>' +
+      '<a class="btn whats" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>' +
+      '<div class="step" style="margin-top:16px"><span class="step-n">2</span><span class="step-t">' +
+        (podeCompartilhar
+          ? 'Envie o PDF: toque abaixo, escolha o WhatsApp e a conversa do cliente (ela aparece entre as recentes depois do passo 1).'
+          : 'Baixe o PDF e anexe na conversa do cliente (clipe › Documento).') +
+      '</span></div>' +
+      (podeCompartilhar ? '<button class="btn" id="env-share" type="button">Enviar o PDF</button>' : '') +
+      '<div class="btn-row two">' +
+        '<a class="btn secondary" href="' + urlAtual + '" target="_blank" rel="noopener">Ver PDF</a>' +
+        '<a class="btn secondary" href="' + urlAtual + '" download="' + escapeHtml(nome) + '">Baixar PDF</a>' +
+      '</div>' +
+      '<div id="env-status"></div>';
+
+    if (podeCompartilhar) {
+      $('env-share').addEventListener('click', function () {
+        navigator.share({ files: [file], title: 'Orçamento ' + o.numero }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
+        });
+      });
+    }
+    openModal($('modal-enviar'));
+  }
+
+  // ===== PDF =====
+  var logoCache = null;
+
+  function binaryFromDataUrl(dataUrl) {
+    return atob(dataUrl.split(',')[1]);
+  }
+
+  function carregarImagem(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  // O logo vai para o PDF como JPEG sobre fundo preto, igual à faixa do
+  // cabeçalho. Usa assets/logo-pdf.png se existir; senão, o logo.svg.
+  function carregarLogo() {
+    if (logoCache) return Promise.resolve(logoCache);
+    var tamanho = 360;
+    function desenhar(img) {
+      var c = document.createElement('canvas');
+      c.width = c.height = tamanho;
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#0a0a0b';
+      ctx.fillRect(0, 0, tamanho, tamanho);
+      var r = Math.min(tamanho / (img.naturalWidth || tamanho), tamanho / (img.naturalHeight || tamanho));
+      var w = (img.naturalWidth || tamanho) * r, h = (img.naturalHeight || tamanho) * r;
+      ctx.drawImage(img, (tamanho - w) / 2, (tamanho - h) / 2, w, h);
+      logoCache = { data: binaryFromDataUrl(c.toDataURL('image/jpeg', 0.92)), w: tamanho, h: tamanho };
+      return logoCache;
+    }
+    return carregarImagem('assets/logo-pdf.png?v=1').then(desenhar).catch(function () {
+      return fetch('assets/logo.svg').then(function (r) { return r.text(); }).then(function (svg) {
+        // Tamanho explícito: sem ele alguns navegadores desenham o SVG pequeno.
+        svg = svg.replace('<svg ', '<svg width="' + tamanho + '" height="' + tamanho + '" ');
+        return carregarImagem('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+      }).then(desenhar);
+    }).catch(function () { return null; });
+  }
+
+  function gerarPdf(o) {
+    return carregarLogo().then(function (logo) {
+      return montarPdf(o, empresa(), logo);
+    });
+  }
+
+  function montarPdf(o, emp, logo) {
+    var P = window.MiniPDF;
+    var doc = new P.Doc();
+    var W = doc.width, H = doc.height;
+    var M = 40;               // margem
+    var R = W - M;            // borda direita
+    var GOLD = '#d4af37', GOLD_DARK = '#9c7c1c', INK = '#1a1a1a', GRAY = '#666666', LIGHT = '#f5f3ec';
+    var FOOT = 72;            // espaço reservado ao rodapé
+    var emissao = new Date(o.criadoEm);
+    var validade = addDays(emissao, Number(o.validadeDias) || 7);
+
+    // --- Cabeçalho ---
+    doc.rect(0, 0, W, 122, '#0a0a0b');
+    doc.rect(0, 122, W, 4, GOLD);
+    var tx = M;
+    if (logo) {
+      doc.image(logo.data, logo.w, logo.h, M - 6, 22, 80, 80);
+      tx = M + 86;
+    }
+    doc.text(emp.nome || 'Chaveiro Timóteo', tx, 56, { size: 20, bold: true, color: GOLD });
+    if (emp.slogan) doc.text(emp.slogan, tx, 72, { size: 9.5, color: '#c9c9c0' });
+    var contato1 = [emp.telefone ? 'WhatsApp ' + emp.telefone : '', emp.instagram].filter(Boolean).join('   ·   ');
+    var contato2 = [emp.endereco, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join('   ·   ');
+    if (contato1) doc.text(contato1, tx, 89, { size: 8.5, color: '#a5a59d' });
+    if (contato2) doc.text(contato2, tx, 101, { size: 8.5, color: '#a5a59d' });
+
+    doc.text('ORÇAMENTO', R, 50, { size: 17, bold: true, color: '#ffffff', align: 'right' });
+    doc.text('Nº ' + o.numero, R, 66, { size: 10, bold: true, color: GOLD, align: 'right' });
+    doc.text('Emitido em ' + formatDate(emissao), R, 82, { size: 8.5, color: '#c9c9c0', align: 'right' });
+    doc.text('Válido até ' + formatDate(validade), R, 95, { size: 8.5, color: '#c9c9c0', align: 'right' });
+
+    var y = 150;
+
+    function sectionTitle(t) {
+      doc.text(t, M, y, { size: 8, bold: true, color: GOLD_DARK });
+      y += 8;
+    }
+
+    // --- Cliente ---
+    sectionTitle('CLIENTE');
+    var colW = (R - M - 28) / 2;
+    var x1 = M + 12, x2 = M + 12 + colW + 4;
+    var endLines = o.endereco ? P.wrap(o.endereco, 10, false, colW - 4) : [];
+    var refLines = o.referencia ? P.wrap(o.referencia, 10, false, colW - 4) : [];
+    var linhas2 = Math.max(endLines.length, refLines.length, 1);
+    var boxH = 22 + 18 + 12 + 13 * linhas2 + 10;
+    doc.rect(M, y, R - M, boxH, LIGHT);
+    doc.rect(M, y, 3, boxH, GOLD);
+    var by = y + 18;
+    doc.text('Nome', x1, by, { size: 7.5, color: GRAY });
+    doc.text('WhatsApp', x2, by, { size: 7.5, color: GRAY });
+    by += 15;
+    doc.text(P.wrap(o.nome, 12, true, colW - 4)[0] || '', x1, by, { size: 12, bold: true, color: INK });
+    doc.text(formatPhone(o.whats), x2, by, { size: 11, color: INK });
+    by += 19;
+    doc.text('Endereço', x1, by, { size: 7.5, color: GRAY });
+    doc.text('Veículo / local', x2, by, { size: 7.5, color: GRAY });
+    by += 13;
+    for (var i = 0; i < linhas2; i++) {
+      doc.text(endLines[i] || (i === 0 ? '—' : ''), x1, by + i * 13, { size: 10, color: INK });
+      doc.text(refLines[i] || (i === 0 ? '—' : ''), x2, by + i * 13, { size: 10, color: INK });
+    }
+    y += boxH + 26;
+
+    // --- Itens ---
+    var cDesc = M + 10, cQtd = 372, cUnit = 470, cTot = R - 10;
+    var descW = cQtd - 22 - cDesc;
+
+    function tableHead() {
+      doc.rect(M, y, R - M, 24, '#0a0a0b');
+      doc.text('DESCRIÇÃO', cDesc, y + 15.5, { size: 8, bold: true, color: GOLD });
+      doc.text('QTD', cQtd, y + 15.5, { size: 8, bold: true, color: GOLD, align: 'center' });
+      doc.text('VALOR UNIT.', cUnit, y + 15.5, { size: 8, bold: true, color: GOLD, align: 'right' });
+      doc.text('TOTAL', cTot, y + 15.5, { size: 8, bold: true, color: GOLD, align: 'right' });
+      y += 24;
+    }
+
+    function novaPagina() {
+      doc.addPage();
+      y = M;
+    }
+
+    function garantir(h) {
+      if (y + h > H - FOOT) {
+        novaPagina();
+        return true;
+      }
+      return false;
+    }
+
+    sectionTitle('SERVIÇOS E PEÇAS');
+    tableHead();
+    o.itens.forEach(function (it, idx) {
+      var lines = P.wrap(it.desc, 10, false, descW);
+      var rowH = 10 + lines.length * 13 + 4;
+      if (garantir(rowH)) tableHead();
+      if (idx % 2 === 1) doc.rect(M, y, R - M, rowH, '#f7f7f5');
+      lines.forEach(function (ln, li) {
+        doc.text(ln, cDesc, y + 17 + li * 13, { size: 10, color: INK });
+      });
+      var q = Number(it.qtd) || 0, v = Number(it.valor) || 0;
+      doc.text(String(q), cQtd, y + 17, { size: 10, color: INK, align: 'center' });
+      doc.text(money.format(v), cUnit, y + 17, { size: 10, color: INK, align: 'right' });
+      doc.text(money.format(q * v), cTot, y + 17, { size: 10, bold: true, color: INK, align: 'right' });
+      y += rowH;
+      doc.line(M, y, R, y, '#e2e0d8', 0.6);
+    });
+
+    // --- Totais ---
+    var temDesconto = Number(o.desconto) > 0;
+    garantir((temDesconto ? 40 : 18) + 44);
+    y += 18;
+    var lx = 350;
+    if (temDesconto) {
+      doc.text('Subtotal', lx, y, { size: 9.5, color: GRAY });
+      doc.text(money.format(subtotal(o)), cTot, y, { size: 9.5, color: INK, align: 'right' });
+      y += 15;
+      doc.text('Desconto', lx, y, { size: 9.5, color: GRAY });
+      doc.text('- ' + money.format(o.desconto), cTot, y, { size: 9.5, color: '#b23b3b', align: 'right' });
+      y += 10;
+    }
+    doc.rect(lx - 12, y, R - lx + 12, 32, '#0a0a0b');
+    doc.text('TOTAL', lx, y + 20.5, { size: 10, bold: true, color: GOLD });
+    doc.text(money.format(o.total), cTot, y + 21, { size: 15, bold: true, color: '#ffffff', align: 'right' });
+    y += 32 + 30;
+
+    // --- Condições ---
+    var cond = [];
+    cond.push(['Validade', 'Até ' + formatDate(validade) + ' (' + (Number(o.validadeDias) || 7) + ' dias)']);
+    if (o.pagamento) cond.push(['Pagamento', o.pagamento]);
+    if (o.prazo) cond.push(['Prazo de execução', o.prazo]);
+    if (emp.pix) cond.push(['Chave Pix', emp.pix]);
+    var condW = R - M - 120;
+    garantir(20 + 16);
+    sectionTitle('CONDIÇÕES');
+    y += 8;
+    cond.forEach(function (c) {
+      var lines = P.wrap(c[1], 10, false, condW);
+      garantir(lines.length * 13 + 4);
+      doc.text(c[0], M, y, { size: 9, bold: true, color: GRAY });
+      lines.forEach(function (ln, li) { doc.text(ln, M + 120, y + li * 13, { size: 10, color: INK }); });
+      y += lines.length * 13 + 5;
+    });
+
+    if (o.obs && o.obs.trim()) {
+      y += 14;
+      garantir(36);
+      sectionTitle('OBSERVAÇÕES');
+      y += 8;
+      P.wrap(o.obs, 10, false, R - M).forEach(function (ln) {
+        garantir(13);
+        doc.text(ln, M, y, { size: 10, color: INK });
+        y += 13;
+      });
+    }
+
+    // --- Rodapé em todas as páginas ---
+    var n = doc.pageCount();
+    for (var p = 0; p < n; p++) {
+      doc.ops = doc.pages[p];
+      var fy = H - 46;
+      doc.line(M, fy, R, fy, GOLD, 1);
+      if (emp.rodape) {
+        P.wrap(emp.rodape, 8, false, R - M).slice(0, 2).forEach(function (ln, li) {
+          doc.text(ln, W / 2, fy + 14 + li * 10, { size: 8, color: GRAY, align: 'center' });
+        });
+      }
+      var pe = [emp.nome, emp.telefone].filter(Boolean).join(' · ');
+      doc.text(pe, M, H - 14, { size: 7.5, color: '#999999' });
+      doc.text('Orçamento ' + o.numero + (n > 1 ? '  ·  página ' + (p + 1) + ' de ' + n : ''), R, H - 14, { size: 7.5, color: '#999999', align: 'right' });
+    }
+
+    return doc.output();
+  }
+
+  // ===== Histórico =====
+  function renderHistorico() {
+    var hist = loadJson(KEY_HIST, []);
+    var tokens = normalize($('h-busca').value.trim()).split(/\s+/).filter(Boolean);
+    var lista = hist.filter(function (o) {
+      if (!tokens.length) return true;
+      var hay = normalize([o.nome, o.whats, String(o.whats).replace(/\D/g, ''), o.numero, o.endereco, o.referencia]
+        .concat(o.itens.map(function (i) { return i.desc; })).join(' '));
+      return tokens.every(function (t) { return hay.indexOf(t) >= 0; });
+    });
+    var wrap = $('h-lista');
+    wrap.innerHTML = '';
+    if (!lista.length) {
+      wrap.innerHTML = '<div class="empty">' + (hist.length ? 'Nenhum orçamento encontrado.' : 'Nenhum orçamento feito neste aparelho ainda.') + '</div>';
+      return;
+    }
+    lista.forEach(function (o) {
+      var el = document.createElement('div');
+      el.className = 'orc-card';
+      el.innerHTML =
+        '<div class="top"><span class="nome">' + escapeHtml(o.nome) + '</span><span class="valor">' + money.format(o.total) + '</span></div>' +
+        '<div class="meta">Nº ' + escapeHtml(o.numero) + ' · ' + escapeHtml(formatDateTime(o.criadoEm)) + ' · ' + escapeHtml(formatPhone(o.whats)) + '</div>' +
+        '<div class="resumo">' + escapeHtml(o.itens.map(function (i) { return i.desc; }).join(' · ')) + '</div>';
+      el.addEventListener('click', function () { abrirDoHistorico(o); });
+      wrap.appendChild(el);
+    });
+  }
+
+  $('h-busca').addEventListener('input', renderHistorico);
+
+  function abrirDoHistorico(o) {
+    var body = $('enviar-body');
+    $('modal-enviar').querySelector('h2').textContent = 'Orçamento ' + o.numero;
+    body.innerHTML =
+      '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
+        '<div class="pdf-name">' + escapeHtml(o.nome) + '</div>' +
+        '<div class="pdf-meta">' + escapeHtml(formatPhone(o.whats)) + ' · ' + escapeHtml(formatDateTime(o.criadoEm)) + ' · <b>' + money.format(o.total) + '</b></div>' +
+      '</div></div>' +
+      '<div class="btn-row">' +
+        '<button class="btn" id="h-reenviar" type="button">Reenviar (gerar o PDF de novo)</button>' +
+        '<button class="btn secondary" id="h-duplicar" type="button">Usar como base para um novo</button>' +
+        '<button class="btn secondary" id="h-excluir" type="button" style="color:var(--danger)">Excluir do histórico</button>' +
+      '</div><div id="env-status"></div>';
+    $('h-reenviar').addEventListener('click', function () {
+      setStatus($('env-status'), 'Gerando o PDF...', 'info');
+      gerarPdf(o).then(function (blob) {
+        $('modal-enviar').querySelector('h2').textContent = 'Orçamento pronto';
+        abrirEnvio(o, blob);
+      }).catch(function (err) {
+        setStatus($('env-status'), 'Erro ao gerar o PDF: ' + err.message, 'err');
+      });
+    });
+    $('h-duplicar').addEventListener('click', function () {
+      var base = novoRascunho();
+      ['nome', 'whats', 'endereco', 'referencia', 'itens', 'desconto', 'pagamento', 'prazo', 'obs'].forEach(function (k) {
+        base[k] = JSON.parse(JSON.stringify(o[k] == null ? base[k] : o[k]));
+      });
+      if (loadJson(KEY_DRAFT, null) && !confirm('Isto substitui o orçamento que está em edição. Continuar?')) return;
+      saveJson(KEY_DRAFT, base);
+      closeModal($('modal-enviar'));
+      location.hash = 'orcamento';
+    });
+    $('h-excluir').addEventListener('click', function () {
+      if (!confirm('Excluir o orçamento de ' + o.nome + ' do histórico deste aparelho?')) return;
+      saveJson(KEY_HIST, loadJson(KEY_HIST, []).filter(function (x) { return x.id !== o.id; }));
+      closeModal($('modal-enviar'));
+      renderHistorico();
+    });
+    openModal($('modal-enviar'));
+  }
+
+  // ===== Dados da empresa =====
+  var CAMPOS_EMPRESA = [
+    ['nome', 'Nome da empresa', 'text'],
+    ['slogan', 'Frase abaixo do nome', 'text'],
+    ['telefone', 'Telefone / WhatsApp', 'tel'],
+    ['endereco', 'Endereço', 'text'],
+    ['cnpj', 'CNPJ', 'text'],
+    ['instagram', 'Instagram', 'text'],
+    ['pix', 'Chave Pix (opcional)', 'text'],
+    ['pagamento', 'Forma de pagamento padrão', 'text'],
+    ['validadeDias', 'Validade padrão (dias)', 'number'],
+    ['rodape', 'Texto do rodapé', 'textarea'],
+  ];
+
+  function renderEmpresa() {
+    var emp = empresa();
+    $('empresa-form').innerHTML = CAMPOS_EMPRESA.map(function (c) {
+      var v = escapeHtml(emp[c[0]] == null ? '' : emp[c[0]]);
+      var input = c[2] === 'textarea'
+        ? '<textarea id="emp-' + c[0] + '" rows="3">' + v + '</textarea>'
+        : '<input id="emp-' + c[0] + '" type="' + c[2] + '" value="' + v + '" autocomplete="off">';
+      return '<div class="field"><label for="emp-' + c[0] + '">' + c[1] + '</label>' + input + '</div>';
+    }).join('');
+    setStatus($('e-status'), '', '');
+  }
+
+  $('e-salvar').addEventListener('click', function () {
+    var padrao = window.EMPRESA_PADRAO || {};
+    var dif = {};
+    CAMPOS_EMPRESA.forEach(function (c) {
+      var v = $('emp-' + c[0]).value.trim();
+      if (c[0] === 'validadeDias') v = Math.max(1, parseInt(v, 10) || 7);
+      if (String(v) !== String(padrao[c[0]] == null ? '' : padrao[c[0]])) dif[c[0]] = v;
+    });
+    saveJson(KEY_EMPRESA, dif);
+    setStatus($('e-status'), 'Salvo! Os próximos orçamentos já saem com estes dados.', 'ok');
+  });
+
+  $('e-restaurar').addEventListener('click', function () {
+    if (!confirm('Voltar aos dados padrão da empresa neste aparelho?')) return;
+    localStorage.removeItem(KEY_EMPRESA);
+    renderEmpresa();
+    setStatus($('e-status'), 'Dados padrão restaurados.', 'ok');
+  });
+
+  // ===== Modais =====
+  function openModal(m) { m.classList.add('open'); }
+  function closeModal(m) {
+    m.classList.remove('open');
+    if (m.id === 'modal-enviar') m.querySelector('h2').textContent = 'Orçamento pronto';
+  }
+  document.querySelectorAll('[data-close]').forEach(function (btn) {
+    btn.addEventListener('click', function () { closeModal(btn.closest('.modal-backdrop')); });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function (m) {
+    m.addEventListener('click', function (e) { if (e.target === m) closeModal(m); });
+  });
+
+  // ===== Início =====
+  window.addEventListener('hashchange', route);
+  route();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();

@@ -207,3 +207,11 @@ table.preview th,table.preview td{text-align:left;padding:6px 8px;border-bottom:
 table.preview th{color:var(--muted);font-weight:600;}
 .section-title{font-weight:700;margin:22px 0 4px;font-size:1.06rem;color:var(--primary-strong);}
 .hint{font-size:.84rem;color:var(--muted);margin-top:-6px;margin-bottom:14px;}
+
+/* Botão que volta para a Central (app/), onde ficam todos os apps. */
+.home-link{
+  flex:0 0 auto;width:36px;height:36px;border-radius:50%;
+  background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+  display:flex;align-items:center;justify-content:center;text-decoration:none;
+}
+.home-link:active{border-color:var(--primary);}

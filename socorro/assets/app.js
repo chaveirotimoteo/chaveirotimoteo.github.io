@@ -10,6 +10,35 @@
     GOOGLE_CLIENT_ID: '725408565457-tva4ijg1dvu1mdfb0tcvj0d87fml43k2.apps.googleusercontent.com',
   };
 
+  // O mesmo app atende dois "livros": os socorros (fora do horário) e os
+  // serviços do horário comercial (?livro=comercial). Mesma equipe, mesmo
+  // login e mesma planilha, cada livro na sua aba.
+  const LIVRO = new URLSearchParams(location.search).get('livro') === 'comercial' ? 'comercial' : 'socorro';
+  const TEXTOS = {
+    socorro: {
+      titulo: 'Controle de Socorro',
+      tagline: 'Controle de socorro',
+      pagina: 'Chaveiro Timóteo — Controle de Socorro',
+      novo: 'Novo atendimento',
+    },
+    comercial: {
+      titulo: 'Serviços',
+      tagline: 'Serviços · horário comercial',
+      pagina: 'Chaveiro Timóteo — Serviços (horário comercial)',
+      novo: 'Novo serviço',
+    },
+  }[LIVRO];
+  document.title = TEXTOS.pagina;
+  document.getElementById('login-title').textContent = TEXTOS.titulo;
+  document.getElementById('tagline').textContent = TEXTOS.tagline;
+  document.getElementById('new-title').textContent = TEXTOS.novo;
+  document.getElementById('f-submit').textContent = LIVRO === 'comercial' ? 'Registrar serviço' : 'Registrar atendimento';
+  document.getElementById('f-local-wrap').hidden = LIVRO !== 'comercial';
+  // O triângulo de alerta é a marca do socorro; os serviços usam a chave da Central.
+  if (LIVRO === 'comercial') {
+    document.querySelectorAll('.mark img, .login-mark img').forEach((img) => { img.src = '../app/assets/logo.svg'; });
+  }
+
   const STATUS_LIST = ['Pendente', 'Devedor', 'Finalizado'];
   const STATUS_CLASS = { Pendente: 'badge-pendente', Devedor: 'badge-devedor', Finalizado: 'badge-finalizado' };
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -33,6 +62,7 @@
   const fCategoria = document.getElementById('f-categoria');
   const fTipoWrap = document.getElementById('f-tipo-wrap');
   const fTipo = document.getElementById('f-tipo');
+  const fLocal = document.getElementById('f-local');
   const fCliente = document.getElementById('f-cliente');
   const fTelefone = document.getElementById('f-telefone');
   const fEndereco = document.getElementById('f-endereco');
@@ -54,6 +84,7 @@
   let activeTab = 'Todos';
   let categoriaValue = 'Automotivo';
   let tipoValue = 'Carro';
+  let localValue = 'Na loja';
 
   // ===== Utilidades =====
   function setStatusMsg(el, msg, kind) {
@@ -137,6 +168,11 @@
     setStatusMsg(loginStatus, 'Verificando acesso...', 'info');
     try {
       const res = await api('session', {});
+      // Backend antigo não conhece o livro comercial e gravaria tudo na aba
+      // dos socorros. Melhor parar aqui do que misturar os registros.
+      if (LIVRO !== 'socorro' && !(res.livros || []).includes(LIVRO)) {
+        throw new Error('O Apps Script ainda está na versão antiga, sem a aba de serviços do horário comercial. Atualize o Code.gs e publique uma nova versão (veja socorro/apps-script/README.md).');
+      }
       currentUser = res.user;
       loginScreen.style.display = 'none';
       appEl.hidden = false;
@@ -153,7 +189,7 @@
     if (!CONFIG.API_URL || CONFIG.API_URL.indexOf('COLE_AQUI') === 0) {
       throw new Error('O app ainda não foi conectado à planilha.');
     }
-    const body = Object.assign({ action, idToken }, payload);
+    const body = Object.assign({ action, idToken, livro: LIVRO }, payload);
     const res = await fetch(CONFIG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -193,7 +229,7 @@
 
   // ===== Lista de atendimentos =====
   async function loadItems() {
-    mainEl.innerHTML = '<div class="empty">Carregando atendimentos...</div>';
+    mainEl.innerHTML = '<div class="empty">' + (LIVRO === 'comercial' ? 'Carregando serviços...' : 'Carregando atendimentos...') + '</div>';
     try {
       const res = await api('list', { historico: verHistorico });
       items = res.items || [];
@@ -239,7 +275,7 @@
     mainEl.innerHTML = '';
 
     if (!list.length) {
-      mainEl.innerHTML = '<div class="empty">Nenhum atendimento aqui ainda.</div>';
+      mainEl.innerHTML = '<div class="empty">' + (LIVRO === 'comercial' ? 'Nenhum serviço aqui ainda.' : 'Nenhum atendimento aqui ainda.') + '</div>';
     } else {
       list.forEach((item) => mainEl.appendChild(renderCard(item)));
     }
@@ -291,7 +327,7 @@
       <div class="top-row">
         <div>
           <div class="cliente">${escapeHtml(item.clienteNome || 'Sem nome')}</div>
-          <div class="meta">${escapeHtml(item.categoria || '')}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''} · ${escapeHtml(item.tecnico || '')}</div>
+          <div class="meta">${item.local ? escapeHtml(item.local) + ' · ' : ''}${escapeHtml(item.categoria || '')}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''} · ${escapeHtml(item.tecnico || '')}</div>
         </div>
         <span class="badge ${STATUS_CLASS[item.status] || ''}">${escapeHtml(item.status || '')}</span>
       </div>
@@ -318,6 +354,8 @@
     setSegmented(fCategoria, categoriaValue);
     setSegmented(fTipo, tipoValue);
     fTipoWrap.style.display = 'block';
+    localValue = 'Na loja';
+    setSegmented(fLocal, localValue);
     [fCliente, fTelefone, fEndereco, fDescricao, fValor, fPrevisao].forEach((el) => { el.value = ''; });
     fFotos.value = '';
     fFotosLabel.textContent = 'Toque para adicionar fotos';
@@ -330,6 +368,13 @@
     categoriaValue = btn.dataset.value;
     setSegmented(fCategoria, categoriaValue);
     fTipoWrap.style.display = categoriaValue === 'Automotivo' ? 'block' : 'none';
+  });
+
+  fLocal.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    localValue = btn.dataset.value;
+    setSegmented(fLocal, localValue);
   });
 
   fTipo.addEventListener('click', (e) => {
@@ -351,8 +396,10 @@
   });
 
   fSubmit.addEventListener('click', async () => {
-    if (!fCliente.value.trim() || !fEndereco.value.trim()) {
-      setStatusMsg(newStatus, 'Preencha ao menos cliente e endereço.', 'err');
+    // No balcão da loja o endereço não faz sentido; no resto, é obrigatório.
+    const precisaEndereco = !(LIVRO === 'comercial' && localValue === 'Na loja');
+    if (!fCliente.value.trim() || (precisaEndereco && !fEndereco.value.trim())) {
+      setStatusMsg(newStatus, precisaEndereco ? 'Preencha ao menos cliente e endereço.' : 'Preencha ao menos o nome do cliente.', 'err');
       return;
     }
     fSubmit.disabled = true;
@@ -363,6 +410,7 @@
         data: {
           categoria: categoriaValue,
           tipo: categoriaValue === 'Automotivo' ? tipoValue : '',
+          local: LIVRO === 'comercial' ? localValue : '',
           clienteNome: fCliente.value.trim(),
           clienteTelefone: fTelefone.value.trim(),
           endereco: fEndereco.value.trim(),
@@ -372,7 +420,7 @@
           fotos,
         },
       });
-      setStatusMsg(newStatus, 'Atendimento registrado!', 'ok');
+      setStatusMsg(newStatus, LIVRO === 'comercial' ? 'Serviço registrado!' : 'Atendimento registrado!', 'ok');
       await loadItems();
       setTimeout(() => closeModal(modalNew), 700);
     } catch (err) {
@@ -402,7 +450,8 @@
         <div class="l">Cliente</div>
         <div class="v">${escapeHtml(item.clienteNome)} ${item.clienteTelefone ? '· ' + escapeHtml(item.clienteTelefone) : ''}</div>
       </div>
-      <div class="detail-row"><div class="l">Endereço</div><div class="v">${escapeHtml(item.endereco)}</div></div>
+      ${item.local ? '<div class="detail-row"><div class="l">Local</div><div class="v">' + escapeHtml(item.local) + '</div></div>' : ''}
+      <div class="detail-row"><div class="l">Endereço</div><div class="v">${escapeHtml(item.endereco) || '-'}</div></div>
       <div class="detail-row"><div class="l">Categoria</div><div class="v">${escapeHtml(item.categoria)}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''}</div></div>
       <div class="detail-row"><div class="l">Técnico</div><div class="v">${escapeHtml(item.tecnico)}</div></div>
       <div class="detail-row"><div class="l">Descrição</div><div class="v">${escapeHtml(item.descricao) || '-'}</div></div>
@@ -487,6 +536,11 @@
     area.innerHTML = `
       <div class="field"><label>Cliente</label><input id="e-cliente" value="${escapeHtml(item.clienteNome)}"></div>
       <div class="field"><label>Telefone</label><input id="e-telefone" value="${escapeHtml(item.clienteTelefone)}"></div>
+      ${LIVRO === 'comercial' ? `<div class="field"><label>Local</label>
+        <select id="e-local">
+          ${['Na loja', 'Externo'].map((l) => `<option value="${l}" ${l === item.local ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>` : ''}
       <div class="field"><label>Endereço</label><input id="e-endereco" value="${escapeHtml(item.endereco)}"></div>
       <div class="field"><label>Descrição</label><textarea id="e-descricao" rows="3">${escapeHtml(item.descricao)}</textarea></div>
       <div class="field"><label>Valor orçado (R$)</label><input id="e-valor-orcado" type="number" step="0.01" value="${item.valorOrcado || ''}"></div>
@@ -515,6 +569,7 @@
             valorFinal: document.getElementById('e-valor-final').value ? Number(document.getElementById('e-valor-final').value) : '',
             status: document.getElementById('e-status').value,
             observacoes: document.getElementById('e-obs').value.trim(),
+            local: LIVRO === 'comercial' ? document.getElementById('e-local').value : undefined,
           },
         });
         setStatusMsg(editStatus, 'Corrigido!', 'ok');

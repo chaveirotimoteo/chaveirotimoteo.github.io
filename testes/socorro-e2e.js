@@ -16,6 +16,7 @@ function cellIn(v) {
   // Imita o Sheets: "'texto" vira texto; só dígitos vira número.
   if (typeof v === 'string') {
     if (v.startsWith("'")) return v.slice(1);
+    if (/^[=+@]/.test(v)) return '#FÓRMULA';
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
   }
   return v;
@@ -53,6 +54,7 @@ const ss = {
 };
 const files = {};
 const props = {};
+const cache = {};
 const ctx = {
   SpreadsheetApp: { getActiveSpreadsheet: () => ss },
   UrlFetchApp: {
@@ -77,7 +79,11 @@ const ctx = {
     Charset: { UTF_8: 'utf8' },
     computeDigest: (alg, str) => Array.from(crypto.createHash('sha256').update(str).digest()),
     base64EncodeWebSafe: (a) => Buffer.from(a).toString('base64url'),
+    formatDate: (d) => d.toLocaleDateString('pt-BR'),
   },
+  Session: { getScriptTimeZone: () => 'America/Sao_Paulo' },
+  CacheService: { getScriptCache: () => ({ get: (k) => cache[k] || null, put: (k, v) => { cache[k] = v; } }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   DriveApp: {
     getFoldersByName: () => ({ hasNext: () => false }),
     createFolder: (n) => ({ createFile: (blob) => { const id = 'f' + crypto.randomBytes(14).toString('hex'); files[id] = blob; return { getId: () => id }; } }),
@@ -141,6 +147,12 @@ function rows(name) {
   check('cabeçalho "Serviços"', (await p.textContent('#app-title')) === 'Serviços');
 
   await p.click('#fab-new');
+  check('Serviços abre com "Interno" marcado', (await p.textContent('#f-local button.active')).includes('Interno'));
+  await p.fill('#f-veiculo .placa-input', 'abc1d23');
+  check('placa formatada em maiúsculas', (await p.inputValue('#f-veiculo .placa-input')) === 'ABC1D23');
+  await p.fill('#f-veiculo input[list]', 'Ford');
+  await p.fill('#f-veiculo .veiculo-grid .field:nth-child(2) input', 'Ka');
+  await p.fill('#f-veiculo .veiculo-grid .field:nth-child(3) input', '2015');
   await p.fill('#f-cliente', 'Oficina do Zé');
   await p.fill('#f-telefone', '19981262585');
   await p.fill('#f-descricao', 'Cópia de chave canivete');
@@ -152,7 +164,8 @@ function rows(name) {
   await p.click('#f-submit');
   await p.waitForSelector('.service-card');
   let r = rows('Comercial');
-  check('serviço gravado na aba Comercial (na loja, sem endereço)', r.length === 1 && r[0]['Local'] === 'Na loja', JSON.stringify(r[0] && r[0]['Local']));
+  check('serviço gravado na aba Comercial (na loja, sem endereço)', r.length === 1 && r[0]['Local'] === 'Interno', JSON.stringify(r[0] && r[0]['Local']));
+  check('veículo gravado: Carro, Ford, Ka, 2015, placa ABC1D23', r[0]['Tipo'] === 'Carro' && r[0]['Marca'] === 'Ford' && r[0]['Modelo'] === 'Ka' && String(r[0]['Ano']).replace("'", '') === '2015' && r[0]['Placa'] === 'ABC1D23', JSON.stringify([r[0]['Tipo'], r[0]['Marca'], r[0]['Modelo'], r[0]['Ano'], r[0]['Placa']]));
   check('forma de pagamento gravada', r[0]['Forma de pagamento'] === 'Pix');
   check('NF-e + CNPJ com máscara', r[0]['NF-e'] === 'Sim' && r[0]['CNPJ NF-e'] === '11.712.950/0001-65', r[0]['CNPJ NF-e']);
   check('telefone só com dígitos continua texto', r[0]['Telefone'] === '19981262585', typeof r[0]['Telefone'] + ' ' + r[0]['Telefone']);
@@ -213,8 +226,11 @@ function rows(name) {
   // ===== Socorros =====
   check('lista de socorros mostra o registro antigo', (await p.textContent('#main')).includes('Cliente Antigo'));
   check('aba antiga ganhou as colunas novas', ['Local', 'Forma de pagamento', 'NF-e', 'CNPJ NF-e'].every((k) => sheets.Socorros.d[0].includes(k)));
-  check('campo Local não aparece no socorro', await p.isHidden('#f-local-wrap'));
   await p.click('#fab-new');
+  check('Socorros abre com "Externo" marcado', (await p.textContent('#f-local button.active')).includes('Externo'));
+  await p.fill('#f-veiculo .placa-input', 'ABC-1D23');
+  await p.waitForFunction(() => document.querySelector('#f-veiculo input[list]').value === 'Ford', null, { timeout: 4000 }).catch(() => {});
+  check('placa inteligente: já atendida nos Serviços, preenche Ford Ka 2015', (await p.inputValue('#f-veiculo input[list]')) === 'Ford' && (await p.inputValue('#f-veiculo .veiculo-grid .field:nth-child(2) input')) === 'Ka', await p.textContent('#f-veiculo .placa-info'));
   await p.fill('#f-cliente', 'Cliente Socorro');
   await p.click('#f-submit');
   check('socorro exige endereço', (await p.textContent('#new-status')).includes('endereço'));
@@ -224,6 +240,23 @@ function rows(name) {
   r = rows('Socorros');
   check('socorro gravado na aba Socorros, sem pagamento informado', r.length === 2 && r[1]['Cliente'] === 'Cliente Socorro' && r[1]['Forma de pagamento'] === '' && r[1]['NF-e'] === '');
   check('Serviços continua com 1 registro', rows('Comercial').length === 1);
+  check('socorro gravado com a placa e o veículo puxados', r[1]['Placa'] === 'ABC1D23' && r[1]['Modelo'] === 'Ka' && r[1]['Local'] === 'Externo');
+
+  // ===== Reportar =====
+  await p.click('#rep-abrir');
+  check('Reportar já marca a função da tela (Socorros)', (await p.textContent('.rep-funcoes button.active')) === 'Socorros');
+  await p.click('.rep-funcoes button[data-f="Tabela de preços"]');
+  await p.fill('#rep-texto', '=não achei a cópia do canivete do Onix 2020');
+  await p.fill('#rep-nome', 'Willian');
+  await p.click('#rep-enviar');
+  await p.waitForFunction(() => /Recebido/.test(document.getElementById('rep-status').textContent), null, { timeout: 4000 }).catch(() => {});
+  const rep = rows('Reportes');
+  check('relato gravado na aba Reportes', rep.length === 1 && rep[0]['Função'] === 'Tabela de preços' && rep[0]['Quem'] === 'Willian' && rep[0]['Usuário (login)'] === 'willliantimoteo@gmail.com', JSON.stringify(rep[0]));
+  check('relato começando com "=" não vira fórmula', rep[0]['Relato'] === '=não achei a cópia do canivete do Onix 2020');
+  const anon = JSON.parse(gas(JSON.stringify({ action: 'reportar', reporte: { funcao: 'Frota (moto)', relato: 'teste sem login' } })));
+  check('Reportar funciona sem login (tabela, moto)', anon.ok && rows('Reportes').length === 2);
+  const vazio = JSON.parse(gas(JSON.stringify({ action: 'reportar', reporte: { funcao: 'Outro', relato: '' } })));
+  check('relato vazio é recusado', !vazio.ok);
 
   // Finalizar o registro antigo (colunas novas acrescentadas depois)
   await p.click('.service-card >> text=Cliente Antigo');

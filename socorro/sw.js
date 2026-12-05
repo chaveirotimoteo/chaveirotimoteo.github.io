@@ -1,4 +1,4 @@
-const CACHE = 'socorro-v5';
+const CACHE = 'socorro-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -7,12 +7,14 @@ const ASSETS = [
   './assets/logo.svg',
   './manifest.json',
   '../shared/logo.png?v=1',
-  '../shared/futuro.css?v=1',
-  '../shared/fonts/orbitron-latin-600-normal.woff2',
+  '../shared/futuro.css?v=2',
+  '../shared/fonts/exo-2-latin-500-normal.woff2',
+  '../shared/fonts/exo-2-latin-600-normal.woff2',
+  '../shared/fonts/exo-2-latin-700-normal.woff2',
+  '../shared/fonts/exo-2-latin-800-normal.woff2',
   '../shared/fonts/orbitron-latin-800-normal.woff2',
-  '../shared/fonts/rajdhani-latin-500-normal.woff2',
-  '../shared/fonts/rajdhani-latin-600-normal.woff2',
-  '../shared/fonts/rajdhani-latin-700-normal.woff2',
+  '../shared/veiculo.js?v=1',
+  '../shared/reportar.js?v=1',
 ];
 
 self.addEventListener('install', (e) => {

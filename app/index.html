@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="../shared/futuro.css?v=1">
-<link rel="stylesheet" href="assets/central.css?v=1">
+<link rel="stylesheet" href="../shared/futuro.css?v=2">
+<link rel="stylesheet" href="assets/central.css?v=2">
 </head>
 <body>
 
@@ -36,29 +36,103 @@
   <section class="screen" id="screen-home">
     <div class="hero">
       <div class="hero-ring"></div>
-      <img class="hero-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo — desde 2004">
+      <div class="hero-marca" id="hero-marca" role="img" aria-label="Chaveiro Timóteo — desde 2004">
+        <img class="hero-logo" src="../shared/logo-sem-chave.png?v=1" alt="">
+        <!-- Canivete de verdade no lugar da chave do logo: a lâmina abre ao entrar (toque para abrir de novo). -->
+        <svg class="canivete" viewBox="0 0 402 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="cv-corpo" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#3a3b44"/><stop offset=".45" stop-color="#16171c"/><stop offset="1" stop-color="#050506"/>
+            </linearGradient>
+            <linearGradient id="cv-aro" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff1b8"/><stop offset=".3" stop-color="#f2c94c"/><stop offset=".65" stop-color="#a87d16"/><stop offset="1" stop-color="#f5d572"/>
+            </linearGradient>
+            <linearGradient id="cv-lamina" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#8e949c"/><stop offset=".22" stop-color="#ffffff"/><stop offset=".5" stop-color="#c3c8cf"/><stop offset=".78" stop-color="#eef1f4"/><stop offset="1" stop-color="#7d838b"/>
+            </linearGradient>
+            <linearGradient id="cv-botao" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2c2d34"/><stop offset="1" stop-color="#0b0b0e"/>
+            </linearGradient>
+            <radialGradient id="cv-cromo" cx=".35" cy=".3" r=".8">
+              <stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#cfd3d8"/><stop offset="1" stop-color="#5d6268"/>
+            </radialGradient>
+            <linearGradient id="cv-brilho" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="cv-clip-lamina"><path d="M51 178h15v54l-4 3v6l4 3-3 8h-9l-3-6z"/></clipPath>
+          </defs>
+          <!-- Lâmina (fica atrás do corpo quando fechada) -->
+          <g class="cv-lamina">
+            <path d="M51 178h15v54l-4 3v6l4 3-3 8h-9l-3-6z" fill="url(#cv-lamina)" stroke="#5b6067" stroke-width=".8"/>
+            <path d="M57 186c3 6-3 10 0 16s-3 10 0 16 -3 10 0 16" fill="none" stroke="#7a8088" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M57 186c3 6-3 10 0 16s-3 10 0 16 -3 10 0 16" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width=".8" stroke-linecap="round" transform="translate(-1 -.6)"/>
+            <rect class="cv-reflexo" x="30" y="170" width="12" height="100" fill="url(#cv-brilho)" clip-path="url(#cv-clip-lamina)" transform="rotate(18 58 215)"/>
+          </g>
+          <!-- Corpo do controle -->
+          <rect x="12" y="30" width="92" height="150" rx="36" fill="url(#cv-corpo)" stroke="url(#cv-aro)" stroke-width="4.5"/>
+          <path d="M30 44c10-8 34-10 52-3" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+          <!-- Botão cromado que solta a lâmina -->
+          <circle cx="34" cy="52" r="9" fill="url(#cv-cromo)" stroke="#2a2a2f" stroke-width="1.2"/>
+          <!-- Botões: travar, destravar, porta-malas -->
+          <g stroke="url(#cv-aro)" stroke-width="1.6">
+            <rect x="38" y="70" width="40" height="26" rx="11" fill="url(#cv-botao)"/>
+            <rect x="38" y="102" width="40" height="26" rx="11" fill="url(#cv-botao)"/>
+            <rect x="38" y="134" width="40" height="26" rx="11" fill="url(#cv-botao)"/>
+          </g>
+          <g fill="none" stroke="#f2c94c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="52" y="81" width="12" height="9" rx="1.5"/><path d="M54.5 81v-3a3.5 3.5 0 0 1 7 0v3"/>
+            <rect x="52" y="113" width="12" height="9" rx="1.5"/><path d="M54.5 113v-3a3.5 3.5 0 0 1 6.8-1.2"/>
+            <path d="M49 152l3-6h12l3 6z M51 152v2 M65 152v2"/>
+          </g>
+          <!-- Pino da dobradiça -->
+          <circle cx="58.5" cy="178" r="5.5" fill="url(#cv-cromo)" stroke="#2a2a2f" stroke-width="1"/>
+        </svg>
+      </div>
       <div class="hero-hud">
         <span class="hud-clock" id="clock">--:--</span>
         <span class="hud-sep"></span>
         <span class="hello" id="hello"></span>
       </div>
     </div>
+
     <div class="tiles">
-      <a class="tile tile-hero" href="#orcamento">
-        <span class="tile-num">01</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+      <a class="tile tile-hero" href="#orcamento" style="--c:#f5c445;--c2:#ff8a3d">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="i1a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6"/><stop offset="1" stop-color="#e9c46a"/></linearGradient>
+              <linearGradient id="i1b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0b0"/><stop offset="1" stop-color="#14a866"/></linearGradient>
+            </defs>
+            <ellipse cx="32" cy="58" rx="18" ry="3.5" fill="#000" opacity=".35"/>
+            <path d="M16 8h22l12 12v32a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z" fill="#b8902a"/>
+            <path d="M14 6h22l12 12v32a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="url(#i1a)"/>
+            <path d="M36 6v8a4 4 0 0 0 4 4h8z" fill="#d6ab3c"/>
+            <rect x="16" y="24" width="20" height="3" rx="1.5" fill="#c79a2e"/>
+            <rect x="16" y="31" width="14" height="3" rx="1.5" fill="#c79a2e"/>
+            <circle cx="44" cy="44" r="12" fill="#0d5c39"/>
+            <circle cx="44" cy="42.5" r="12" fill="url(#i1b)"/>
+            <path d="M47.5 37.5c-1-1-2.2-1.5-3.6-1.5-2 0-3.4 1-3.4 2.6 0 3.6 7.2 1.8 7.2 5.6 0 1.7-1.6 2.8-3.8 2.8-1.6 0-3-.6-4-1.7M44 34v2M44 47v2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M14 7h20" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+          </svg>
         </span>
         <span class="tile-text">
           <span class="tile-title">Novo orçamento</span>
-          <span class="tile-sub">Gera o PDF e envia no WhatsApp do cliente</span>
+          <span class="tile-sub">PDF pronto para o WhatsApp do cliente</span>
         </span>
+        <span class="tile-seta" aria-hidden="true">›</span>
       </a>
 
-      <a class="tile" href="../tabelachaveirotimoteo/">
-        <span class="tile-num">02</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 6.5c0-2-2.2-3-5-3s-5 1.2-5 3.5 2.5 3 5 3.5 5 1.4 5 3.7-2.2 3.6-5 3.6-5-1-5-3"/></svg>
+      <a class="tile" href="../tabelachaveirotimoteo/" style="--c:#3fb6ff;--c2:#4f6bff">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="i2a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be3ff"/><stop offset=".55" stop-color="#2f9cf0"/><stop offset="1" stop-color="#1f4fd1"/></linearGradient></defs>
+            <ellipse cx="32" cy="58" rx="18" ry="3.5" fill="#000" opacity=".35"/>
+            <path d="M30 9h20a4 4 0 0 1 4 4v20a4 4 0 0 1-1.2 2.8L34 54.6a4 4 0 0 1-5.6 0L11.4 37.6a4 4 0 0 1 0-5.6L27.2 10.2A4 4 0 0 1 30 9z" fill="#163a9c" transform="translate(1.5 2.5)"/>
+            <path d="M30 9h20a4 4 0 0 1 4 4v20a4 4 0 0 1-1.2 2.8L34 54.6a4 4 0 0 1-5.6 0L11.4 37.6a4 4 0 0 1 0-5.6L27.2 10.2A4 4 0 0 1 30 9z" fill="url(#i2a)"/>
+            <circle cx="44" cy="19" r="4.5" fill="#0d2a73"/><circle cx="44" cy="18.3" r="3" fill="#eaf7ff"/>
+            <path d="M35 28.5c-1-1-2.2-1.5-3.6-1.5-2 0-3.4 1-3.4 2.6 0 3.6 7.2 1.8 7.2 5.6 0 1.7-1.6 2.8-3.8 2.8-1.6 0-3-.6-4-1.7M31.4 25v2M31.4 38v2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" transform="rotate(-45 31 33)"/>
+            <path d="M29 12 15 26" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+          </svg>
         </span>
         <span class="tile-text">
           <span class="tile-title">Tabela de valores</span>
@@ -66,10 +140,19 @@
         </span>
       </a>
 
-      <a class="tile" href="../socorro/?livro=comercial">
-        <span class="tile-num">03</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>
+      <a class="tile" href="../socorro/?livro=comercial" style="--c:#36dc95;--c2:#0fb3a0">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="i3a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff7c8"/><stop offset=".5" stop-color="#25c27c"/><stop offset="1" stop-color="#0f8a55"/></linearGradient></defs>
+            <ellipse cx="32" cy="58" rx="20" ry="3.5" fill="#000" opacity=".35"/>
+            <path d="M24 18v-5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5" fill="none" stroke="#0b6b42" stroke-width="5"/>
+            <path d="M24 18v-5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5" fill="none" stroke="#bff8dc" stroke-width="2"/>
+            <rect x="8" y="20" width="48" height="34" rx="6" fill="#0b6b42"/>
+            <rect x="8" y="17" width="48" height="34" rx="6" fill="url(#i3a)"/>
+            <rect x="8" y="30" width="48" height="4" fill="#0e7a4b" opacity=".55"/>
+            <rect x="27" y="27" width="10" height="10" rx="2.5" fill="#f5cd55" stroke="#9c7a1a" stroke-width="1.2"/>
+            <path d="M12 20h40" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+          </svg>
         </span>
         <span class="tile-text">
           <span class="tile-title">Serviços</span>
@@ -77,10 +160,22 @@
         </span>
       </a>
 
-      <a class="tile" href="../socorro/">
-        <span class="tile-num">04</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+      <a class="tile" href="../socorro/" style="--c:#ff5a5f;--c2:#ff2d6f">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="i4a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3b3"/><stop offset=".45" stop-color="#ff3b3b"/><stop offset="1" stop-color="#b3001b"/></linearGradient>
+              <linearGradient id="i4b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5c66"/><stop offset="1" stop-color="#1c1d22"/></linearGradient>
+              <radialGradient id="i4c"><stop offset="0" stop-color="#ff6b6b" stop-opacity=".8"/><stop offset="1" stop-color="#ff6b6b" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle class="sirene-luz" cx="32" cy="28" r="28" fill="url(#i4c)"/>
+            <ellipse cx="32" cy="58" rx="20" ry="3.5" fill="#000" opacity=".35"/>
+            <path d="M18 44V30a14 14 0 0 1 28 0v14z" fill="url(#i4a)"/>
+            <path d="M24 30a8 8 0 0 1 8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+            <rect x="12" y="43" width="40" height="11" rx="3" fill="url(#i4b)"/>
+            <path d="M14 45h36" stroke="#fff" stroke-width="1.2" opacity=".35"/>
+            <path d="M32 6v5M14 13l3.5 3.5M50 13l-3.5 3.5M7 28h5M52 28h5" stroke="#ffd0d0" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
         </span>
         <span class="tile-text">
           <span class="tile-title">Socorros</span>
@@ -88,21 +183,42 @@
         </span>
       </a>
 
-      <a class="tile" href="../moto/">
-        <span class="tile-num">05</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5"/><path d="M14 9l-1-3h3"/><path d="M9 9 7.5 6H5"/></svg>
+      <a class="tile" href="../moto/" style="--c:#a879ff;--c2:#6a5cff">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="i5a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2d2ff"/><stop offset=".5" stop-color="#9a6bff"/><stop offset="1" stop-color="#5a2fd6"/></linearGradient>
+              <radialGradient id="i5b" cx=".4" cy=".35"><stop offset="0" stop-color="#6a6c76"/><stop offset="1" stop-color="#121216"/></radialGradient>
+            </defs>
+            <ellipse cx="32" cy="57" rx="24" ry="3" fill="#000" opacity=".35"/>
+            <circle cx="15" cy="44" r="10" fill="url(#i5b)"/><circle cx="15" cy="44" r="4" fill="#c9cdd3"/>
+            <circle cx="49" cy="44" r="10" fill="url(#i5b)"/><circle cx="49" cy="44" r="4" fill="#c9cdd3"/>
+            <path d="M15 44l9-14h14l11 14" fill="none" stroke="#3a2a7a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M22 30c2-6 8-9 15-9h5l6 9H22z" fill="url(#i5a)"/>
+            <path d="M18 26h10l-2 4H17z" fill="#2b2b33"/>
+            <path d="M44 21l4-7h5" fill="none" stroke="#c9cdd3" stroke-width="3" stroke-linecap="round"/>
+            <path d="M27 24c3-2 7-3 11-3" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+          </svg>
         </span>
         <span class="tile-text">
-          <span class="tile-title">Controle da frota</span>
-          <span class="tile-sub">Moto: diário, abastecimento</span>
+          <span class="tile-title">Frota</span>
+          <span class="tile-sub">Moto: diário e abastecimento</span>
         </span>
       </a>
 
-      <a class="tile" href="#orcamentos">
-        <span class="tile-num">06</span>
-        <span class="tile-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <a class="tile" href="#orcamentos" style="--c:#ff7ad9;--c2:#b45cff">
+        <span class="tile-icon3d">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="i6a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe0f6"/><stop offset=".55" stop-color="#ff7ad9"/><stop offset="1" stop-color="#b03fbf"/></linearGradient>
+              <linearGradient id="i6b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c25bd0"/><stop offset="1" stop-color="#6d1f86"/></linearGradient>
+            </defs>
+            <ellipse cx="30" cy="58" rx="18" ry="3" fill="#000" opacity=".35"/>
+            <path d="M6 30 56 8 44 52 30 40z" fill="url(#i6a)"/>
+            <path d="M30 40 56 8 24 36l2 14z" fill="url(#i6b)"/>
+            <path d="M26 50l4-10 6 5z" fill="#7a2690"/>
+            <path d="M10 30 50 12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+          </svg>
         </span>
         <span class="tile-text">
           <span class="tile-title">Orçamentos enviados</span>
@@ -110,12 +226,31 @@
         </span>
       </a>
     </div>
-
-    <button class="link-btn" id="go-empresa">Dados da empresa no PDF</button>
   </section>
 
   <!-- ===== Novo orçamento ===== -->
   <section class="screen" id="screen-orcamento" hidden>
+    <div class="card">
+      <div class="card-title">Atendimento</div>
+      <div class="field">
+        <label>Onde é o serviço?</label>
+        <div class="segmented" id="o-local">
+          <button type="button" data-value="Interno">Interno (na loja)</button>
+          <button type="button" data-value="Externo">Externo</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Tipo de serviço</label>
+        <div class="segmented three" id="o-categoria">
+          <button type="button" data-value="Automotivo">Automotivo</button>
+          <button type="button" data-value="Residencial">Residencial</button>
+          <button type="button" data-value="Variáveis">Variáveis</button>
+        </div>
+      </div>
+      <!-- Carro/Moto, placa, marca, modelo e ano (shared/veiculo.js) -->
+      <div id="o-veiculo" hidden></div>
+    </div>
+
     <div class="card">
       <div class="card-title">Cliente</div>
       <div class="field">
@@ -131,8 +266,8 @@
         <input type="text" id="o-endereco" placeholder="Rua, número, bairro" autocomplete="off">
       </div>
       <div class="field">
-        <label for="o-ref">Veículo / local</label>
-        <input type="text" id="o-ref" placeholder="Ex.: Fiat Uno 2012, porta da cozinha..." autocomplete="off">
+        <label for="o-ref">Referência <span class="label-hint">(opcional)</span></label>
+        <input type="text" id="o-ref" placeholder="Ex.: porta da cozinha, portão da garagem..." autocomplete="off">
       </div>
     </div>
 
@@ -151,6 +286,7 @@
         <div class="field">
           <label for="o-desconto">Desconto (R$)</label>
           <input type="text" id="o-desconto" inputmode="decimal" placeholder="0,00">
+          <p class="hint desconto-pct" id="o-desconto-pct"></p>
         </div>
         <div class="field">
           <label for="o-validade">Validade (dias)</label>
@@ -160,18 +296,6 @@
       <div class="field">
         <label>Formas de pagamento aceitas <span class="label-hint">(toque para marcar)</span></label>
         <div class="chip-grid multi" id="o-pagamento"></div>
-      </div>
-      <div class="field">
-        <label>Nota fiscal (NF-e)</label>
-        <div class="segmented" id="o-nfe">
-          <button type="button" data-value="Não">Não</button>
-          <button type="button" data-value="Sim">Sim</button>
-        </div>
-      </div>
-      <div class="field" id="o-cnpj-wrap" hidden>
-        <label for="o-cnpj">CNPJ (ou CPF) do cliente para a nota</label>
-        <input type="text" id="o-cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off">
-        <p class="hint">Opcional: pode gerar o orçamento sem o CNPJ.</p>
       </div>
       <div class="field">
         <label for="o-prazo">Prazo de execução</label>
@@ -200,19 +324,6 @@
     </div>
     <div id="h-lista"></div>
     <p class="hint center">Os orçamentos ficam salvos neste aparelho. O registro para o cliente é o PDF enviado na conversa do WhatsApp.</p>
-  </section>
-
-  <!-- ===== Dados da empresa ===== -->
-  <section class="screen" id="screen-empresa" hidden>
-    <div class="card">
-      <p class="hint">Estes dados aparecem no cabeçalho e no rodapé do orçamento. Ficam salvos neste aparelho.</p>
-      <div id="empresa-form"></div>
-      <div class="btn-row two">
-        <button class="btn secondary" id="e-restaurar" type="button">Restaurar padrão</button>
-        <button class="btn" id="e-salvar" type="button">Salvar</button>
-      </div>
-      <div id="e-status"></div>
-    </div>
   </section>
 
 </main>
@@ -244,6 +355,9 @@
 
 <script src="assets/empresa.js"></script>
 <script src="assets/pdf.js"></script>
+<script src="../shared/veiculo.js?v=1"></script>
+<script src="../shared/tabela-fonte.js?v=2"></script>
 <script src="assets/app.js"></script>
+<script src="../shared/reportar.js?v=1" data-depois="main"></script>
 </body>
 </html>

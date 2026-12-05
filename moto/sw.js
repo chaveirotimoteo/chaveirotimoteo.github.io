@@ -11,7 +11,7 @@
 // Como o app não tem login, abrir sem sinal já cai direto na tela de
 // trabalho: o esqueleto vem daqui e os dados vêm do IndexedDB.
 
-const CACHE = 'moto-v6';
+const CACHE = 'moto-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -23,12 +23,13 @@ const ASSETS = [
   './assets/logo.svg',
   './manifest.json',
   '../shared/logo.png?v=1',
-  '../shared/futuro.css?v=1',
-  '../shared/fonts/orbitron-latin-600-normal.woff2',
+  '../shared/futuro.css?v=2',
+  '../shared/fonts/exo-2-latin-500-normal.woff2',
+  '../shared/fonts/exo-2-latin-600-normal.woff2',
+  '../shared/fonts/exo-2-latin-700-normal.woff2',
+  '../shared/fonts/exo-2-latin-800-normal.woff2',
   '../shared/fonts/orbitron-latin-800-normal.woff2',
-  '../shared/fonts/rajdhani-latin-500-normal.woff2',
-  '../shared/fonts/rajdhani-latin-600-normal.woff2',
-  '../shared/fonts/rajdhani-latin-700-normal.woff2',
+  '../shared/reportar.js?v=1',
   './icons/icon-192.png?v=1',
 ];
 

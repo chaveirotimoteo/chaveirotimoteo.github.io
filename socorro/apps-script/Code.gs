@@ -7,8 +7,15 @@
  *   - comercial: aba "Comercial" — serviços do horário comercial
  * O app manda em cada pedido qual livro está usando (campo "livro").
  *
- * Autenticação: cada pedido traz um "crachá" (ID token) emitido pelo Google
- * quando a pessoa faz login no app. Este script confere o crachá direto com
+ * Autenticação: no primeiro acesso a pessoa entra com o Google. O app manda
+ * o "crachá" do Google (ID token, vale ~1 hora); este script confere com o
+ * Google e devolve uma SESSÃO própria, de longa duração, que fica salva no
+ * celular — assim ninguém precisa entrar de novo a cada hora. A sessão vale
+ * enquanto for usada e vence após SESSAO_DIAS_SEM_USO dias parada. Em TODO
+ * pedido, com sessão ou com crachá do Google, o e-mail é procurado de novo
+ * na aba "Usuarios": tirar alguém da lista corta o acesso na hora.
+ *
+ * Detalhe do crachá do Google: Este script confere o crachá direto com
  * o Google e depois procura o e-mail na aba "Usuarios" desta planilha. Não
  * existe senha guardada em lugar nenhum — quem não estiver na lista, ou
  * estiver marcado como inativo, não passa.
@@ -17,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-06-1';
+var CODE_VERSION = '2026-12-05-2';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -89,6 +96,9 @@ function textoSeguro(v) {
 
 var USER_COLUMNS = ['E-mail', 'Nome', 'Perfil', 'Ativo', 'Criado em'];
 
+// Sessão salva no celular: vence só depois deste tempo sem nenhum uso.
+var SESSAO_DIAS_SEM_USO = 365;
+
 // ===================== Roteamento =====================
 
 function doPost(e) {
@@ -152,7 +162,8 @@ function handleRequest(e) {
     }
 
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
-    var identity = verifyIdToken(body.idToken);
+    // Sessão salva no celular (dura) ou, no primeiro acesso, o crachá do Google.
+    var identity = body.sessao ? lerSessao(body.sessao) : verifyIdToken(body.idToken);
     var user = requireActiveUser(identity);
 
     var livro = getLivro(body.livro);
@@ -163,6 +174,12 @@ function handleRequest(e) {
         // novo falando com um backend antigo recusa usar o livro comercial,
         // em vez de gravar serviços comerciais na aba dos socorros.
         out = { ok: true, user: user, livros: Object.keys(LIVROS), versao: CODE_VERSION };
+        // Entrou com o Google: troca o crachá de 1 hora por uma sessão longa.
+        if (!body.sessao) out.sessao = criarSessao(user.email);
+        break;
+      case 'logout':
+        if (body.sessao) encerrarSessao(body.sessao);
+        out = { ok: true };
         break;
       case 'list':
         var lista = listServices(livro, body.historico === true);
@@ -365,7 +382,80 @@ function deleteUser(email, actor) {
   var row = findUserRow(sheet, target);
   if (row < 0) throw new Error('Usuário não encontrado.');
   sheet.deleteRow(row);
+  encerrarSessoesDe(target);
   return listUsers();
+}
+
+// ===================== Sessões salvas no celular =====================
+//
+// Guardadas nas "Propriedades do script" (não aparecem na planilha). A
+// chave é o resumo SHA-256 do código da sessão: nem quem abrir as
+// propriedades consegue reaproveitar uma sessão a partir do que está lá.
+
+function sessaoProps() {
+  return PropertiesService.getScriptProperties();
+}
+
+function chaveSessao(token) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8);
+  return 'sessao_' + Utilities.base64EncodeWebSafe(bytes);
+}
+
+function criarSessao(email) {
+  limparSessoesVencidas();
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  var agora = Date.now();
+  sessaoProps().setProperty(chaveSessao(token), JSON.stringify({ email: email, criadoEm: agora, usadoEm: agora }));
+  return token;
+}
+
+function lerSessao(token) {
+  var chave = chaveSessao(token);
+  var bruto = sessaoProps().getProperty(chave);
+  if (!bruto) throw authError('Sua sessão foi encerrada. Entre novamente com o Google.');
+  var s = JSON.parse(bruto);
+  var limite = SESSAO_DIAS_SEM_USO * 24 * 3600 * 1000;
+  if (Date.now() - Number(s.usadoEm) > limite) {
+    sessaoProps().deleteProperty(chave);
+    throw authError('Sua sessão venceu por falta de uso. Entre novamente com o Google.');
+  }
+  // Renova o "último uso" no máximo uma vez por dia (evita gravar a cada pedido).
+  if (Date.now() - Number(s.usadoEm) > 24 * 3600 * 1000) {
+    s.usadoEm = Date.now();
+    sessaoProps().setProperty(chave, JSON.stringify(s));
+  }
+  return { email: String(s.email).toLowerCase(), nomeGoogle: '' };
+}
+
+function encerrarSessao(token) {
+  sessaoProps().deleteProperty(chaveSessao(token));
+}
+
+function cadaSessao(fn) {
+  var todas = sessaoProps().getProperties();
+  Object.keys(todas).forEach(function (k) {
+    if (k.indexOf('sessao_') !== 0) return;
+    try { fn(k, JSON.parse(todas[k])); } catch (err) { sessaoProps().deleteProperty(k); }
+  });
+}
+
+function encerrarSessoesDe(email) {
+  cadaSessao(function (k, s) { if (s.email === email) sessaoProps().deleteProperty(k); });
+}
+
+function limparSessoesVencidas() {
+  var limite = SESSAO_DIAS_SEM_USO * 24 * 3600 * 1000;
+  cadaSessao(function (k, s) { if (Date.now() - Number(s.usadoEm) > limite) sessaoProps().deleteProperty(k); });
+}
+
+/**
+ * Rode pelo editor (menu Executar) para desconectar TODOS os aparelhos de
+ * uma vez — todo mundo vai precisar entrar com o Google de novo.
+ */
+function encerrarTodasAsSessoes() {
+  var n = 0;
+  cadaSessao(function (k) { sessaoProps().deleteProperty(k); n++; });
+  Logger.log('Sessões encerradas: ' + n);
 }
 
 // ===================== Atendimentos =====================

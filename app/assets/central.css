@@ -11,22 +11,58 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
 /* ===== Abertura: logo com canivete, anel girando e relógio ===== */
 .hero{position:relative;text-align:center;padding:14px 0 4px;margin-bottom:16px;}
 .hero-ring{
-  position:absolute;left:50%;top:0;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  position:absolute;left:50%;top:44px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
   background:conic-gradient(from 0deg,transparent 0 55%,rgba(245,205,85,.65) 70%,rgba(255,255,255,.35) 82%,transparent 92%);
   -webkit-mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
           mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
   animation:girar 9s linear infinite;opacity:.85;pointer-events:none;
 }
 .hero::before{
-  content:"";position:absolute;left:50%;top:0;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  content:"";position:absolute;left:50%;top:44px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
   background:radial-gradient(circle,rgba(224,182,63,.18),transparent 62%);pointer-events:none;
 }
 @keyframes girar{to{transform:rotate(360deg);}}
 
-.canivete3d{position:relative;width:210px;height:250px;margin:4px auto 0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
-.canivete3d canvas{position:absolute;inset:0;display:block;}
-.canivete-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .4s;}
-.canivete3d.pronto .canivete-foto{opacity:0;}
+/* Chave (foto real) girando em 3D com CSS. Linha do tempo (9 s):
+   parada de frente → aperta "travar" (o botão acende) → volta inteira →
+   parada → aperta de novo → outra volta. */
+.chave-foto{position:relative;width:128px;aspect-ratio:386/908;margin:10px auto 18px;perspective:900px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:9s;}
+.cf-flutua,.cf-giro{position:absolute;inset:0;transform-style:preserve-3d;}
+.cf-flutua{animation:cf-flutuar 4.5s ease-in-out infinite;}
+.cf-giro{animation:cf-girar var(--ciclo) infinite;}
+.cf-camada{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(var(--z)) scale(var(--s));filter:brightness(.08);}
+.cf-face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+.cf-face img{display:block;width:100%;height:100%;}
+.cf-frente{transform:translateZ(7px);}
+.cf-verso{transform:rotateY(180deg) translateZ(7px);}
+.cf-brilho{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat;
+  background-size:300% 100%;background-position:120% 0;
+  -webkit-mask:var(--img) center/100% 100% no-repeat;mask:var(--img) center/100% 100% no-repeat;
+  animation:cf-reflexo var(--ciclo) infinite;}
+.cf-frente .cf-brilho{--img:url(../../shared/chave/frente.webp?v=1);}
+.cf-verso .cf-brilho{--img:url(../../shared/chave/verso.webp?v=1);}
+/* botão de travar (3º de cima): afunda e o símbolo acende */
+.cf-aperto{position:absolute;left:49%;top:51%;width:44%;height:16%;transform:translate(-50%,-50%);border-radius:12%;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse,rgba(0,0,0,.4),rgba(0,0,0,.2) 60%,transparent 80%);animation:cf-apertar var(--ciclo) infinite;}
+.cf-icone{position:absolute;left:49%;top:51%;width:40%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(circle,#fff 0 10%,rgba(220,238,255,.9) 22%,rgba(150,200,255,.4) 42%,rgba(120,180,255,.12) 60%,transparent 74%);animation:cf-acender var(--ciclo) infinite;}
+.cf-halo{position:absolute;left:49%;top:51%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(circle,rgba(170,210,255,.3),rgba(170,210,255,.08) 40%,transparent 68%);animation:cf-acender var(--ciclo) infinite;}
+.cf-sombra{position:absolute;left:8%;right:8%;bottom:-8%;height:6%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.65),transparent 70%);animation:cf-sombra 4.5s ease-in-out infinite;}
+.chave-foto.de-novo .cf-flutua,.chave-foto.de-novo .cf-giro,.chave-foto.de-novo i,.chave-foto.de-novo .cf-sombra{animation:none;}
+@keyframes cf-flutuar{0%,100%{transform:translateY(0) rotateX(4deg);}50%{transform:translateY(-6px) rotateX(-2deg);}}
+@keyframes cf-sombra{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(.86);opacity:.7;}}
+@keyframes cf-girar{
+  0%{transform:rotateY(-22deg);animation-timing-function:ease-in-out;}
+  26%{transform:rotateY(-22deg);animation-timing-function:cubic-bezier(.6,0,.3,1);}
+  56%{transform:rotateY(338deg);animation-timing-function:ease-in-out;}
+  78%{transform:rotateY(338deg);animation-timing-function:cubic-bezier(.6,0,.3,1);}
+  100%{transform:rotateY(698deg);}}
+@keyframes cf-reflexo{0%,30%{background-position:120% 0;}50%,100%{background-position:-20% 0;}}
+@keyframes cf-apertar{0%,10%{opacity:0;}11.5%{opacity:1;}19%{opacity:1;}21%{opacity:0;}61%{opacity:0;}62.5%{opacity:1;}70%{opacity:1;}72%,100%{opacity:0;}}
+@keyframes cf-acender{0%,11%{opacity:0;}12.5%{opacity:1;}15%{opacity:.35;}17%{opacity:1;}21%,62%{opacity:0;}63.5%{opacity:1;}66%{opacity:.35;}68%{opacity:1;}72%,100%{opacity:0;}}
+
 .marca-nome{
   position:relative;margin:2px 0 14px;font-family:var(--hud);font-weight:800;text-transform:uppercase;
   font-size:clamp(1.45rem,7.4vw,2.05rem);letter-spacing:.06em;line-height:1.05;
@@ -45,7 +81,7 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
 .hud-sep{width:1px;height:20px;background:rgba(255,255,255,.2);flex:0 0 auto;}
 body .hello{margin:0;font-family:var(--ui);font-weight:600;font-size:.92rem;color:#d6d6de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-@media (prefers-reduced-motion:reduce){.hero-ring,.sirene-luz{animation:none !important;}}
+@media (prefers-reduced-motion:reduce){.hero-ring,.sirene-luz,.cf-flutua,.cf-giro,.cf-brilho,.cf-sombra{animation:none !important;}}
 
 /* ===== Blocos: cada função com a sua cor e o seu ícone ===== */
 body .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;}

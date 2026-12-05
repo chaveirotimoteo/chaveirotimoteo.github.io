@@ -7,12 +7,12 @@
 // A tabela de valores (../tabelachaveirotimoteo/data.json) também é guardada
 // aqui, para a busca de itens no orçamento funcionar offline.
 
-const CACHE = 'central-v9';
+const CACHE = 'central-v10';
 const ASSETS = [
   './',
   './index.html',
   './assets/style.css',
-  './assets/central.css?v=4',
+  './assets/central.css?v=5',
   './assets/app.js',
   './assets/pdf.js',
   './assets/empresa.js',
@@ -27,11 +27,11 @@ const ASSETS = [
   '../shared/veiculo.js?v=1',
   '../shared/tabela-fonte.js?v=2',
   '../shared/reportar.js?v=1',
-  '../shared/canivete3d.js?v=2',
-  '../shared/canivete.png?v=2',
+  '../shared/chave/frente.webp?v=1',
+  '../shared/chave/verso.webp?v=1',
   './manifest.json',
-  './icons/icon-192.png?v=3',
-  './icons/apple-touch-icon.png?v=2',
+  './icons/icon-192.png?v=4',
+  './icons/apple-touch-icon.png?v=3',
   '../tabelachaveirotimoteo/data.json',
 ];
 

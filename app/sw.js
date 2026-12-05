@@ -7,23 +7,27 @@
 // A tabela de valores (../tabelachaveirotimoteo/data.json) também é guardada
 // aqui, para a busca de itens no orçamento funcionar offline.
 
-const CACHE = 'central-v4';
+const CACHE = 'central-v5';
 const ASSETS = [
   './',
   './index.html',
   './assets/style.css',
-  './assets/central.css?v=1',
+  './assets/central.css?v=2',
   './assets/app.js',
   './assets/pdf.js',
   './assets/empresa.js',
   './assets/logo.svg',
   '../shared/logo.png?v=1',
-  '../shared/futuro.css?v=1',
-  '../shared/fonts/orbitron-latin-600-normal.woff2',
+  '../shared/futuro.css?v=2',
+  '../shared/fonts/exo-2-latin-500-normal.woff2',
+  '../shared/fonts/exo-2-latin-600-normal.woff2',
+  '../shared/fonts/exo-2-latin-700-normal.woff2',
+  '../shared/fonts/exo-2-latin-800-normal.woff2',
   '../shared/fonts/orbitron-latin-800-normal.woff2',
-  '../shared/fonts/rajdhani-latin-500-normal.woff2',
-  '../shared/fonts/rajdhani-latin-600-normal.woff2',
-  '../shared/fonts/rajdhani-latin-700-normal.woff2',
+  '../shared/veiculo.js?v=1',
+  '../shared/tabela-fonte.js?v=1',
+  '../shared/reportar.js?v=1',
+  '../shared/logo-sem-chave.png?v=1',
   './manifest.json',
   './icons/icon-192.png?v=1',
   '../tabelachaveirotimoteo/data.json',
@@ -51,7 +55,10 @@ self.addEventListener('fetch', (e) => {
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+          // data.json vem com "?ts=..." (anti-cache): guarda sempre na mesma
+          // chave, senão cada abertura somaria uma cópia nova da tabela.
+          const chave = url.pathname.endsWith('data.json') ? url.origin + url.pathname : e.request;
+          caches.open(CACHE).then((c) => c.put(chave, copy)).catch(() => {});
         }
         return res;
       })

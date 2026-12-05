@@ -214,3 +214,20 @@ A pessoa entra com o Google **só no primeiro acesso** de cada celular. Depois d
 As sessões ficam em **Configurações do projeto → Propriedades do script**,
 guardadas só como um resumo (hash). Não aparecem na planilha e não dá para
 reaproveitá-las a partir dali.
+
+## Veículo, Interno/Externo e Reportar (versão 2026-12-05-3)
+
+- Colunas novas, criadas sozinhas na primeira gravação: **Marca**, **Modelo**,
+  **Ano** e **Placa** (placa gravada sem traço, em maiúsculas: `ABC1D23`).
+- Coluna **Local** agora vale para os dois livros: `Interno` (na loja) ou
+  `Externo`. Registros antigos com `Na loja` aparecem como Interno.
+- Ação `placa`: procura a placa nas abas Socorros e Comercial e devolve
+  marca, modelo e ano do registro mais recente (a "placa inteligente").
+- Ação `reportar`: grava na aba **Reportes** (criada sozinha) data, função,
+  relato, nome, e-mail de quem estava logado, página e aparelho. É a única
+  ação sem login (vem também da tabela e da moto), com limite de 40 relatos
+  a cada 10 minutos. Use a coluna "Situação" para marcar o que já resolveu.
+
+Depois de colar o Code.gs novo: **Implantar › Gerenciar implantações ›
+editar › Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1`
+que aparece `Versão implantada: 2026-12-05-3`.

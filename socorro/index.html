@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="../shared/futuro.css?v=1">
+<link rel="stylesheet" href="../shared/futuro.css?v=2">
 </head>
 <body>
 
@@ -68,17 +68,12 @@
           <button type="button" data-value="Residencial">Residencial</button>
         </div>
       </div>
-      <div class="field" id="f-tipo-wrap">
-        <label>Tipo</label>
-        <div class="segmented" id="f-tipo">
-          <button type="button" data-value="Carro" class="active">Carro</button>
-          <button type="button" data-value="Moto">Moto</button>
-        </div>
-      </div>
-      <div class="field" id="f-local-wrap" hidden>
-        <label>Local</label>
+      <!-- Carro/Moto, placa (Mercosul), marca, modelo e ano: shared/veiculo.js -->
+      <div id="f-veiculo"></div>
+      <div class="field" id="f-local-wrap">
+        <label>Onde é o serviço?</label>
         <div class="segmented" id="f-local">
-          <button type="button" data-value="Na loja" class="active">Na loja</button>
+          <button type="button" data-value="Interno">Interno (na loja)</button>
           <button type="button" data-value="Externo">Externo</button>
         </div>
       </div>
@@ -153,6 +148,8 @@
 </div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="../shared/veiculo.js?v=1"></script>
 <script src="assets/app.js"></script>
+<script src="../shared/reportar.js?v=1"></script>
 </body>
 </html>

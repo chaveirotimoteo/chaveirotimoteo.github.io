@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-05-2';
+var CODE_VERSION = '2026-12-05-3';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -63,7 +63,17 @@ var COLUMNS = [
   'Previsão de finalização', 'Data de finalização', 'Fotos', 'Observações',
   'Atualizado em', 'Atualizado por', 'Local',
   'Forma de pagamento', 'NF-e', 'CNPJ NF-e',
+  'Marca', 'Modelo', 'Ano', 'Placa',
 ];
+
+// "Interno" = feito na loja; "Externo" = no local do cliente. Registros
+// antigos do comercial têm "Na loja", que vale o mesmo que "Interno".
+var LOCAIS = ['Interno', 'Externo', 'Na loja'];
+
+// Placa só com letras e números, em maiúsculas: "abc-1d23" vira "ABC1D23".
+function limparPlaca(v) {
+  return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+}
 
 // Opções fechadas, iguais às do app: registro preciso, sem variações de
 // escrita ("cartao", "Crédito", "cred 2x"...) que atrapalham somar depois.
@@ -76,6 +86,9 @@ function validarPagamento(data) {
   }
   if (data.nfe && NFE_OPCOES.indexOf(data.nfe) < 0) {
     throw new Error('Valor de NF-e inválido: ' + data.nfe);
+  }
+  if (data.local && LOCAIS.indexOf(data.local) < 0) {
+    throw new Error('Local inválido: ' + data.local);
   }
 }
 
@@ -161,6 +174,13 @@ function handleRequest(e) {
       return jsonOut(out);
     }
 
+    // "Reportar" vem de qualquer app (tabela, moto, Central), inclusive de
+    // quem não tem login nos socorros: não exige crachá. Se houver sessão,
+    // o relato sai com o nome de quem mandou.
+    if (body.action === 'reportar') {
+      return jsonOut({ ok: true, id: salvarReporte(body.reporte || {}, body.sessao) });
+    }
+
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
     // Sessão salva no celular (dura) ou, no primeiro acesso, o crachá do Google.
     var identity = body.sessao ? lerSessao(body.sessao) : verifyIdToken(body.idToken);
@@ -193,6 +213,9 @@ function handleRequest(e) {
         break;
       case 'photo':
         out = { ok: true, photo: readPhoto(body.fileId) };
+        break;
+      case 'placa':
+        out = { ok: true, veiculo: buscarPlaca(body.placa) };
         break;
       case 'edit':
         requireAdmin(user);
@@ -486,6 +509,10 @@ function rowToObject(header, row) {
     formaPagamento: obj['Forma de pagamento'] || '',
     nfe: obj['NF-e'] || '',
     cnpjNfe: obj['CNPJ NF-e'] || '',
+    marca: obj['Marca'] || '',
+    modelo: obj['Modelo'] || '',
+    ano: obj['Ano'] === undefined || obj['Ano'] === '' ? '' : String(obj['Ano']),
+    placa: obj['Placa'] || '',
   };
 }
 
@@ -568,6 +595,10 @@ function createService(livro, data, user) {
     'Forma de pagamento': data.formaPagamento || '',
     'NF-e': data.nfe || '',
     'CNPJ NF-e': data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '',
+    'Marca': data.marca || '',
+    'Modelo': data.modelo || '',
+    'Ano': textoSeguro(data.ano),
+    'Placa': limparPlaca(data.placa),
   };
   // Grava pelo nome da coluna, não pela posição: assim a linha sai certa
   // mesmo que alguém tenha reordenado as colunas da planilha.
@@ -616,6 +647,8 @@ function editService(livro, id, data, user) {
   validarPagamento(data);
   if (data.clienteTelefone !== undefined) data.clienteTelefone = textoSeguro(data.clienteTelefone);
   if (data.cnpjNfe !== undefined) data.cnpjNfe = data.nfe === 'Não' ? '' : textoSeguro(data.cnpjNfe);
+  if (data.ano !== undefined) data.ano = textoSeguro(data.ano);
+  if (data.placa !== undefined) data.placa = limparPlaca(data.placa);
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
@@ -628,6 +661,7 @@ function editService(livro, id, data, user) {
     descricao: 'Descrição', valorOrcado: 'Valor orçado', valorFinal: 'Valor final',
     status: 'Status', previsao: 'Previsão de finalização', observacoes: 'Observações',
     local: 'Local', formaPagamento: 'Forma de pagamento', nfe: 'NF-e', cnpjNfe: 'CNPJ NF-e',
+    marca: 'Marca', modelo: 'Modelo', ano: 'Ano', placa: 'Placa',
   };
   Object.keys(map).forEach(function (key) {
     if (data[key] !== undefined) sheet.getRange(row, col(map[key])).setValue(data[key]);
@@ -639,6 +673,92 @@ function editService(livro, id, data, user) {
 }
 
 // ===================== Fotos =====================
+
+// ===================== Placa inteligente =====================
+
+/**
+ * Procura a placa nos registros já feitos (socorros e comercial) e devolve
+ * o veículo do registro mais recente: tipo, marca, modelo e ano. Assim a
+ * equipe digita a placa de um cliente que volta e o resto se preenche.
+ */
+function buscarPlaca(placa) {
+  var alvo = limparPlaca(placa);
+  if (alvo.length < 7) return null;
+  var achado = null;
+  Object.keys(LIVROS).forEach(function (nome) {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LIVROS[nome].sheet);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var values = sheet.getDataRange().getValues();
+    var header = values[0];
+    var cPlaca = header.indexOf('Placa');
+    if (cPlaca < 0) return;
+    for (var i = values.length - 1; i >= 1; i--) {
+      if (limparPlaca(values[i][cPlaca]) !== alvo) continue;
+      var item = rowToObject(header, values[i]);
+      if (!(item.marca || item.modelo || item.ano)) continue;
+      var quando = item.criadoEm ? new Date(item.criadoEm) : null;
+      if (!achado || (quando && achado.quando && quando > achado.quando)) {
+        achado = {
+          quando: quando,
+          tipo: item.tipo || '', marca: item.marca, modelo: item.modelo, ano: item.ano,
+          fonte: (nome === 'comercial' ? 'Serviços' : 'Socorros') +
+            (quando && !isNaN(quando.getTime()) ? ' ' + Utilities.formatDate(quando, Session.getScriptTimeZone(), 'dd/MM/yyyy') : ''),
+        };
+      }
+      break; // o mais recente desta aba já basta
+    }
+  });
+  if (achado) delete achado.quando;
+  return achado;
+}
+
+// ===================== Reportar =====================
+
+var REPORTES_SHEET = 'Reportes';
+var REPORTES_COLUMNS = ['Data', 'Função', 'Relato', 'Quem', 'Usuário (login)', 'Página', 'Aparelho', 'Situação'];
+var REPORTES_FUNCOES = ['Orçamento', 'Tabela de preços', 'Serviços', 'Socorros', 'Frota (moto)', 'Outro'];
+
+function salvarReporte(r, sessao) {
+  var funcao = REPORTES_FUNCOES.indexOf(r.funcao) >= 0 ? r.funcao : 'Outro';
+  var relato = String(r.relato || '').trim().slice(0, 2000);
+  if (relato.length < 2) throw new Error('Escreva o que aconteceu.');
+
+  // Freio contra abuso (a ação não exige login): no máximo 40 relatos a
+  // cada 10 minutos, somando todos os aparelhos.
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get('reportes-10min') || 0);
+  if (n >= 40) throw new Error('Muitos relatos agora. Tente de novo em alguns minutos.');
+  cache.put('reportes-10min', String(n + 1), 600);
+
+  var usuario = '';
+  if (sessao) {
+    try { usuario = lerSessao(sessao).email; } catch (e) { usuario = ''; }
+  }
+  // Texto começando com = + - @ viraria fórmula na planilha.
+  function seguro(v, max) {
+    var s = String(v == null ? '' : v).slice(0, max || 300);
+    return /^[=+\-@]/.test(s) ? "'" + s : s;
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(REPORTES_SHEET);
+    if (!sheet) {
+      sheet = ss.insertSheet(REPORTES_SHEET);
+      sheet.appendRow(REPORTES_COLUMNS);
+      sheet.setFrozenRows(1);
+    }
+    sheet.appendRow([
+      new Date(), funcao, seguro(relato, 2000), seguro(r.nome, 60), usuario,
+      seguro(r.pagina, 200), seguro(r.aparelho, 160), 'Novo',
+    ]);
+  } finally {
+    lock.releaseLock();
+  }
+  return true;
+}
 
 function getOrCreateFolder(name) {
   var it = DriveApp.getFoldersByName(name);

@@ -14,11 +14,11 @@
 (function () {
   'use strict';
 
-  var TABELA_URL = '../tabelachaveirotimoteo/data.json';
   var KEY_HIST = 'orcamentos';
   var KEY_DRAFT = 'orcamento-rascunho';
-  var KEY_EMPRESA = 'empresa';
   var MAX_HIST = 300;
+  // Backend dos Serviços/Socorros: usado só para a "placa inteligente".
+  var SOCORRO_API_URL = 'https://script.google.com/macros/s/AKfycbwlZUq4YClqfq9UeHXB8qPLe058FpEVZyD1yrZNpZ_ge937eo42yXoVOGZ4jBn9Bwvx/exec';
 
   // Mesmas opções do registro de serviços/socorros (socorro/assets/app.js).
   var FORMAS_PAGAMENTO = ['Pix', 'Dinheiro', 'Débito', 'Crédito 1x', 'Crédito 2x', 'Crédito 3x', 'Boleto'];
@@ -104,13 +104,6 @@
     return raw || '';
   }
 
-  function formatarDocumento(valor) {
-    var d = String(valor || '').replace(/\D/g, '');
-    if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
-    if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-    return String(valor || '').trim();
-  }
-
   // Orçamentos antigos têm o pagamento como texto; os novos, como lista.
   function textoPagamento(p) {
     if (Array.isArray(p)) {
@@ -118,12 +111,6 @@
       return p.slice(0, -1).join(', ') + ' ou ' + p[p.length - 1];
     }
     return p || '';
-  }
-
-  function textoNfe(o) {
-    if (o.nfe === 'Sim') return 'Com nota fiscal (NF-e)' + (o.cnpj ? ' — CNPJ/CPF ' + o.cnpj : '');
-    if (o.nfe === 'Não') return 'Sem nota fiscal';
-    return '';
   }
 
   function slug(str) {
@@ -134,8 +121,28 @@
     return String(nome || '').trim().split(/\s+/)[0] || '';
   }
 
+  // Dados fixos da empresa (assets/empresa.js). A antiga tela "Dados da
+  // empresa no PDF" foi retirada: apaga o que ela tenha deixado salvo.
+  try { localStorage.removeItem('empresa'); } catch (e) { /* modo privado */ }
   function empresa() {
-    return Object.assign({}, window.EMPRESA_PADRAO || {}, loadJson(KEY_EMPRESA, {}));
+    return Object.assign({}, window.EMPRESA_PADRAO || {});
+  }
+
+  // Interno = na loja; Externo = no local do cliente.
+  function textoLocal(l) {
+    return l === 'Interno' ? 'Na loja' : l === 'Externo' ? 'No local do cliente' : '';
+  }
+
+  function textoVeiculo(o) {
+    return o.categoria === 'Automotivo' && o.veiculo ? window.Veiculo.descrever(o.veiculo) : '';
+  }
+
+  // "10%" ou "12,5%" do desconto sobre o subtotal.
+  function percentualDesconto(o) {
+    var sub = subtotal(o), d = Number(o.desconto) || 0;
+    if (!(sub > 0) || !(d > 0)) return '';
+    var pct = Math.round(d / sub * 1000) / 10;
+    return String(pct).replace('.', ',') + '%';
   }
 
   // ===== Navegação entre telas =====
@@ -143,7 +150,6 @@
     '': { el: 'screen-home', titulo: 'Central', tagline: 'Central da equipe' },
     orcamento: { el: 'screen-orcamento', titulo: 'Orçamento', tagline: 'Novo orçamento' },
     orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
-    empresa: { el: 'screen-empresa', titulo: 'Empresa', tagline: 'Dados no PDF' },
   };
   var veioDoInicio = false;
   var rotaAtual = null;
@@ -168,7 +174,6 @@
     if (name === '') renderHome();
     if (name === 'orcamento') openOrcamento();
     if (name === 'orcamentos') renderHistorico();
-    if (name === 'empresa') renderEmpresa();
   }
 
   $('back-btn').addEventListener('click', function () {
@@ -183,17 +188,25 @@
     var dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('hello').textContent = saudacao + ' · ' + dia;
     atualizarRelogio();
+    abrirCanivete();
 
     var n = loadJson(KEY_HIST, []).length;
     $('tile-orc-count').textContent = n ? n + ' neste aparelho' : 'Histórico deste aparelho';
   }
 
+  // Canivete do logo: a lâmina abre ao chegar na tela inicial e a cada toque.
+  function abrirCanivete() {
+    var m = $('hero-marca');
+    m.classList.remove('abrir');
+    void m.offsetWidth; // reinicia a animação
+    m.classList.add('abrir');
+  }
+  $('hero-marca').addEventListener('click', abrirCanivete);
+
   function atualizarRelogio() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
   setInterval(function () { if (rotaAtual === '') atualizarRelogio(); }, 15000);
-
-  $('go-empresa').addEventListener('click', function () { location.hash = 'empresa'; });
 
   // ===== Orçamento: formulário =====
   var orc = null; // rascunho em edição
@@ -201,13 +214,14 @@
   function novoRascunho() {
     var emp = empresa();
     return {
+      local: '',       // 'Interno' | 'Externo'
+      categoria: '',   // 'Automotivo' | 'Residencial' | 'Variáveis'
+      veiculo: { tipo: 'Carro', placa: '', marca: '', modelo: '', ano: '' },
       nome: '', whats: '', endereco: '', referencia: '',
       itens: [],
       desconto: 0,
       validadeDias: Number(emp.validadeDias) || 7,
       pagamento: [],   // formas aceitas (várias)
-      nfe: '',         // 'Sim' | 'Não' | '' (não informado)
-      cnpj: '',
       prazo: '',
       obs: '',
     };
@@ -217,10 +231,61 @@
     orc = Object.assign(novoRascunho(), loadJson(KEY_DRAFT, null) || {});
     // Rascunhos antigos guardavam o pagamento como texto livre.
     if (!Array.isArray(orc.pagamento)) orc.pagamento = [];
+    if (!orc.veiculo) orc.veiculo = novoRascunho().veiculo;
+    // A NF-e saiu do orçamento (fica só em Serviços e Socorros).
+    delete orc.nfe;
+    delete orc.cnpj;
     fillForm();
   }
 
+  var veiculoForm = null;
+
+  // Placa inteligente no orçamento: procura nos orçamentos deste aparelho e,
+  // se o aparelho tiver entrado nos Serviços/Socorros, também na planilha.
+  function buscarPlaca(placa) {
+    var p = window.Veiculo.limparPlaca(placa);
+    var achado = null;
+    loadJson(KEY_HIST, []).some(function (o) {
+      var v = o.veiculo;
+      if (v && window.Veiculo.limparPlaca(v.placa) === p && (v.marca || v.modelo || v.ano)) {
+        achado = { tipo: v.tipo, marca: v.marca, modelo: v.modelo, ano: v.ano, fonte: 'orçamento ' + o.numero };
+        return true;
+      }
+      return false;
+    });
+    if (achado) return Promise.resolve(achado);
+    var sessao = '';
+    try { sessao = localStorage.getItem('socorro-sessao') || ''; } catch (e) { sessao = ''; }
+    if (!sessao || !navigator.onLine) return Promise.resolve(null);
+    return fetch(SOCORRO_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'placa', sessao: sessao, placa: p }),
+    }).then(function (r) { return r.json(); }).then(function (j) { return j.ok ? j.veiculo : null; }).catch(function () { return null; });
+  }
+
+  function marcarSegmentado(id, valor) {
+    Array.prototype.forEach.call($(id).children, function (b) {
+      b.classList.toggle('active', b.dataset.value === valor);
+    });
+  }
+
+  function marcarAtendimento() {
+    marcarSegmentado('o-local', orc.local);
+    marcarSegmentado('o-categoria', orc.categoria);
+    $('o-veiculo').hidden = orc.categoria !== 'Automotivo';
+    $('o-ref').placeholder = orc.categoria === 'Automotivo'
+      ? 'Ex.: estacionado na rua de trás...'
+      : 'Ex.: porta da cozinha, portão da garagem...';
+  }
+
   function fillForm() {
+    marcarAtendimento();
+    veiculoForm = window.Veiculo.montar($('o-veiculo'), {
+      valor: orc.veiculo,
+      buscar: buscarPlaca,
+      aoMudar: function (v) { orc.veiculo = v; salvarRascunho(); },
+    });
     $('o-nome').value = orc.nome;
     $('o-whats').value = orc.whats;
     $('o-endereco').value = orc.endereco;
@@ -228,8 +293,6 @@
     $('o-desconto').value = moneyInput(orc.desconto);
     $('o-validade').value = orc.validadeDias;
     renderPagamento();
-    marcarNfe();
-    $('o-cnpj').value = orc.cnpj || '';
     $('o-prazo').value = orc.prazo;
     $('o-obs').value = orc.obs;
     setStatus($('o-status'), '', '');
@@ -242,7 +305,7 @@
 
   var CAMPOS = {
     'o-nome': 'nome', 'o-whats': 'whats', 'o-endereco': 'endereco', 'o-ref': 'referencia',
-    'o-prazo': 'prazo', 'o-obs': 'obs', 'o-cnpj': 'cnpj',
+    'o-prazo': 'prazo', 'o-obs': 'obs',
   };
   Object.keys(CAMPOS).forEach(function (id) {
     $(id).addEventListener('input', function () {
@@ -268,23 +331,14 @@
     salvarRascunho();
   });
 
-  function marcarNfe() {
-    Array.prototype.forEach.call($('o-nfe').children, function (b) {
-      b.classList.toggle('active', b.dataset.value === orc.nfe);
+  ['o-local', 'o-categoria'].forEach(function (id) {
+    $(id).addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (!btn) return;
+      orc[id === 'o-local' ? 'local' : 'categoria'] = btn.dataset.value;
+      marcarAtendimento();
+      salvarRascunho();
     });
-    $('o-cnpj-wrap').hidden = orc.nfe !== 'Sim';
-  }
-  $('o-nfe').addEventListener('click', function (e) {
-    var btn = e.target.closest('button');
-    if (!btn) return;
-    orc.nfe = orc.nfe === btn.dataset.value ? '' : btn.dataset.value;
-    marcarNfe();
-    salvarRascunho();
-  });
-  $('o-cnpj').addEventListener('blur', function () {
-    $('o-cnpj').value = formatarDocumento($('o-cnpj').value);
-    orc.cnpj = $('o-cnpj').value;
-    salvarRascunho();
   });
 
   $('o-desconto').addEventListener('input', function () {
@@ -314,6 +368,8 @@
 
   function atualizarTotal() {
     $('o-total').textContent = money.format(total(orc));
+    var pct = percentualDesconto(orc);
+    $('o-desconto-pct').textContent = pct ? '= ' + pct + ' de desconto' : '';
   }
 
   function renderItens() {
@@ -385,10 +441,8 @@
 
   function carregarTabela() {
     if (tabela) return Promise.resolve(tabela);
-    return fetch(TABELA_URL).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (data) {
+    return window.TabelaFonte.carregar().then(function (res) {
+      var data = res.dados;
       var lista = [];
       (data.categories || []).forEach(function (cat) {
         (cat.groups || []).forEach(function (g) {
@@ -491,6 +545,8 @@
   }
 
   function validar(o) {
+    if (!o.local) return 'Escolha onde é o serviço: Interno ou Externo.';
+    if (!o.categoria) return 'Escolha o tipo: Automotivo, Residencial ou Variáveis.';
     if (!o.nome.trim()) return 'Informe o nome do cliente.';
     if (!whatsNumber(o.whats)) return 'Informe o WhatsApp com DDD, ex.: (19) 99999-9999.';
     var validos = o.itens.filter(function (it) { return it.desc.trim(); });
@@ -508,6 +564,7 @@
     var agora = new Date();
     var registro = JSON.parse(JSON.stringify(orc));
     registro.itens = registro.itens.filter(function (it) { return it.desc.trim(); });
+    if (registro.categoria !== 'Automotivo') delete registro.veiculo;
     registro.id = String(Date.now()) + Math.random().toString(36).slice(2, 6);
     registro.numero = novoNumero(agora);
     registro.criadoEm = agora.toISOString();
@@ -531,25 +588,13 @@
   });
 
   // ===== Enviar =====
+  // Mensagem curta: só a apresentação. Os detalhes estão no PDF.
   function mensagemWhats(o) {
     var emp = empresa();
-    var linhas = [];
-    linhas.push('Olá, ' + firstName(o.nome) + '! Aqui é da ' + (emp.nome || 'Chaveiro Timóteo') + '.');
-    linhas.push('Segue o seu orçamento nº ' + o.numero + ':');
-    linhas.push('');
-    o.itens.forEach(function (it) {
-      var q = Number(it.qtd) > 1 ? it.qtd + 'x ' : '';
-      linhas.push('• ' + q + it.desc + ' — ' + money.format((Number(it.qtd) || 0) * (Number(it.valor) || 0)));
-    });
-    if (Number(o.desconto) > 0) linhas.push('Desconto: -' + money.format(o.desconto));
-    linhas.push('');
-    linhas.push('*Total: ' + money.format(o.total) + '*');
-    linhas.push('Válido até ' + formatDate(addDays(o.criadoEm, Number(o.validadeDias) || 7)) + '.');
-    if (textoPagamento(o.pagamento)) linhas.push('Pagamento: ' + textoPagamento(o.pagamento) + '.');
-    if (textoNfe(o)) linhas.push(textoNfe(o) + '.');
-    linhas.push('');
-    linhas.push('O orçamento completo vai em PDF logo abaixo. Qualquer dúvida, é só chamar!');
-    return linhas.join('\n');
+    var validade = formatDate(addDays(o.criadoEm, Number(o.validadeDias) || 7));
+    return 'Olá, ' + firstName(o.nome) + '! Aqui é da ' + (emp.nome || 'Chaveiro Timóteo') + '.\n' +
+      'Segue o orçamento nº ' + o.numero + ', válido até ' + validade + '.\n' +
+      'Qualquer dúvida, é só chamar!';
   }
 
   function nomeArquivo(o) {
@@ -563,25 +608,26 @@
     var file = null;
     try { file = new File([blob], nome, { type: 'application/pdf' }); } catch (e) { file = null; }
     var podeCompartilhar = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    var texto = mensagemWhats(o);
 
     if (urlAtual) URL.revokeObjectURL(urlAtual);
     urlAtual = URL.createObjectURL(blob);
 
-    var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(mensagemWhats(o));
+    var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
     var body = $('enviar-body');
     body.innerHTML =
       '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
         '<div class="pdf-name">' + escapeHtml(nome) + '</div>' +
         '<div class="pdf-meta">' + escapeHtml(o.nome) + ' · ' + escapeHtml(formatPhone(o.whats)) + ' · <b>' + money.format(o.total) + '</b></div>' +
       '</div></div>' +
-      '<div class="step"><span class="step-n">1</span><span class="step-t">Abra a conversa com o cliente. A mensagem com o resumo já vai escrita, é só enviar.</span></div>' +
-      '<a class="btn whats" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>' +
-      '<div class="step" style="margin-top:16px"><span class="step-n">2</span><span class="step-t">' +
-        (podeCompartilhar
-          ? 'Envie o PDF: toque abaixo, escolha o WhatsApp e a conversa do cliente (ela aparece entre as recentes depois do passo 1).'
-          : 'Baixe o PDF e anexe na conversa do cliente (clipe › Documento).') +
-      '</span></div>' +
-      (podeCompartilhar ? '<button class="btn" id="env-share" type="button">Enviar o PDF</button>' : '') +
+      '<div class="msg-previa">' + escapeHtml(texto).replace(/\n/g, '<br>') + '</div>' +
+      (podeCompartilhar
+        ? '<button class="btn whats" id="env-share" type="button">Enviar PDF no WhatsApp</button>' +
+          '<p class="hint">Escolha o WhatsApp e a conversa do cliente: o PDF vai junto com a mensagem acima.</p>' +
+          '<p class="hint">O cliente não aparece na lista (número novo)? Toque em <b>Abrir conversa</b> primeiro e depois em <b>Enviar PDF</b>: a conversa dele fica no topo.</p>' +
+          '<a class="btn secondary" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa com o cliente</a>'
+        : '<a class="btn whats" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>' +
+          '<p class="hint">Neste aparelho o PDF não vai direto pelo WhatsApp: baixe abaixo e anexe na conversa (clipe › Documento).</p>') +
       '<div class="btn-row two">' +
         '<a class="btn secondary" href="' + urlAtual + '" target="_blank" rel="noopener">Ver PDF</a>' +
         '<a class="btn secondary" href="' + urlAtual + '" download="' + escapeHtml(nome) + '">Baixar PDF</a>' +
@@ -590,9 +636,13 @@
 
     if (podeCompartilhar) {
       $('env-share').addEventListener('click', function () {
-        navigator.share({ files: [file], title: 'Orçamento ' + o.numero }).catch(function (err) {
+        navigator.share({ files: [file], text: texto, title: 'Orçamento ' + o.numero }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
-          setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
+          // Alguns aparelhos recusam arquivo + texto juntos: tenta só o PDF.
+          return navigator.share({ files: [file] }).catch(function (err2) {
+            if (err2 && err2.name === 'AbortError') return;
+            setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
+          });
         });
       });
     }
@@ -706,29 +756,38 @@
     }
 
     // --- Cliente ---
+    // Campos em duas colunas; os que faltam não aparecem.
     sectionTitle('CLIENTE');
     var colW = (R - M - 28) / 2;
     var x1 = M + 12, x2 = M + 12 + colW + 4;
-    var endLines = o.endereco ? P.wrap(o.endereco, 10, false, colW - 4) : [];
-    var refLines = o.referencia ? P.wrap(o.referencia, 10, false, colW - 4) : [];
-    var linhas2 = Math.max(endLines.length, refLines.length, 1);
-    var boxH = 22 + 18 + 12 + 13 * linhas2 + 10;
+    var atendimento = [o.categoria, textoLocal(o.local)].filter(Boolean).join(' · ');
+    var pares = [
+      ['Nome', o.nome, 'Nome'],
+      ['WhatsApp', formatPhone(o.whats)],
+      ['Endereço', o.endereco || '—'],
+      ['Atendimento', atendimento || '—'],
+    ];
+    if (textoVeiculo(o)) pares.push(['Veículo', textoVeiculo(o)]);
+    if (o.referencia) pares.push(['Referência', o.referencia]);
+    var linhasCli = [];
+    for (var pi = 0; pi < pares.length; pi += 2) {
+      var a = pares[pi], b = pares[pi + 1];
+      var la = P.wrap(a[1], a[2] ? 12 : 10, !!a[2], colW - 4).slice(0, a[2] ? 1 : 3);
+      var lb = b ? P.wrap(b[1], 10, false, colW - 4).slice(0, 3) : [];
+      linhasCli.push({ a: a, b: b, la: la, lb: lb, n: Math.max(la.length, lb.length, 1) });
+    }
+    var boxH = 14 + linhasCli.reduce(function (h, l) { return h + 14 + l.n * 13 + 8; }, 0);
     doc.rect(M, y, R - M, boxH, LIGHT);
     doc.rect(M, y, 3, boxH, GOLD);
     var by = y + 18;
-    doc.text('Nome', x1, by, { size: 7.5, color: GRAY });
-    doc.text('WhatsApp', x2, by, { size: 7.5, color: GRAY });
-    by += 15;
-    doc.text(P.wrap(o.nome, 12, true, colW - 4)[0] || '', x1, by, { size: 12, bold: true, color: INK });
-    doc.text(formatPhone(o.whats), x2, by, { size: 11, color: INK });
-    by += 19;
-    doc.text('Endereço', x1, by, { size: 7.5, color: GRAY });
-    doc.text('Veículo / local', x2, by, { size: 7.5, color: GRAY });
-    by += 13;
-    for (var i = 0; i < linhas2; i++) {
-      doc.text(endLines[i] || (i === 0 ? '—' : ''), x1, by + i * 13, { size: 10, color: INK });
-      doc.text(refLines[i] || (i === 0 ? '—' : ''), x2, by + i * 13, { size: 10, color: INK });
-    }
+    linhasCli.forEach(function (l) {
+      doc.text(l.a[0], x1, by, { size: 7.5, color: GRAY });
+      if (l.b) doc.text(l.b[0], x2, by, { size: 7.5, color: GRAY });
+      by += 14;
+      l.la.forEach(function (t, k) { doc.text(t, x1, by + k * 13, l.a[2] ? { size: 12, bold: true, color: INK } : { size: 10, color: INK }); });
+      l.lb.forEach(function (t, k) { doc.text(t, x2, by + k * 13, { size: 10, color: INK }); });
+      by += l.n * 13 + 8;
+    });
     y += boxH + 26;
 
     // --- Itens ---
@@ -777,7 +836,7 @@
 
     // --- Totais ---
     var temDesconto = Number(o.desconto) > 0;
-    garantir((temDesconto ? 40 : 18) + 44);
+    garantir((temDesconto ? 52 : 18) + 44);
     y += 18;
     var lx = 350;
     if (temDesconto) {
@@ -786,6 +845,11 @@
       y += 15;
       doc.text('Desconto', lx, y, { size: 9.5, color: GRAY });
       doc.text('- ' + money.format(o.desconto), cTot, y, { size: 9.5, color: '#b23b3b', align: 'right' });
+      // A porcentagem logo abaixo do valor em reais.
+      if (percentualDesconto(o)) {
+        y += 12;
+        doc.text('(' + percentualDesconto(o) + ' de desconto)', cTot, y, { size: 8, color: '#b23b3b', align: 'right' });
+      }
       y += 10;
     }
     doc.rect(lx - 12, y, R - lx + 12, 32, '#0a0a0b');
@@ -797,7 +861,6 @@
     var cond = [];
     cond.push(['Validade', 'Até ' + formatDate(validade) + ' (' + (Number(o.validadeDias) || 7) + ' dias)']);
     if (textoPagamento(o.pagamento)) cond.push(['Pagamento', textoPagamento(o.pagamento)]);
-    if (textoNfe(o)) cond.push(['Nota fiscal', textoNfe(o)]);
     if (o.prazo) cond.push(['Prazo de execução', o.prazo]);
     if (emp.pix) cond.push(['Chave Pix', emp.pix]);
     var condW = R - M - 120;
@@ -849,7 +912,9 @@
     var tokens = normalize($('h-busca').value.trim()).split(/\s+/).filter(Boolean);
     var lista = hist.filter(function (o) {
       if (!tokens.length) return true;
-      var hay = normalize([o.nome, o.whats, String(o.whats).replace(/\D/g, ''), o.numero, o.endereco, o.referencia]
+      var v = o.veiculo || {};
+      var hay = normalize([o.nome, o.whats, String(o.whats).replace(/\D/g, ''), o.numero, o.endereco, o.referencia,
+        v.placa, String(v.placa || '').replace(/\W/g, ''), v.marca, v.modelo, v.ano]
         .concat(o.itens.map(function (i) { return i.desc; })).join(' '));
       return tokens.every(function (t) { return hay.indexOf(t) >= 0; });
     });
@@ -865,6 +930,7 @@
       el.innerHTML =
         '<div class="top"><span class="nome">' + escapeHtml(o.nome) + '</span><span class="valor">' + money.format(o.total) + '</span></div>' +
         '<div class="meta">Nº ' + escapeHtml(o.numero) + ' · ' + escapeHtml(formatDateTime(o.criadoEm)) + ' · ' + escapeHtml(formatPhone(o.whats)) + '</div>' +
+        (textoVeiculo(o) ? '<div class="meta">' + escapeHtml(textoVeiculo(o)) + '</div>' : '') +
         '<div class="resumo">' + escapeHtml(o.itens.map(function (i) { return i.desc; }).join(' · ')) + '</div>';
       el.addEventListener('click', function () { abrirDoHistorico(o); });
       wrap.appendChild(el);
@@ -897,7 +963,7 @@
     });
     $('h-duplicar').addEventListener('click', function () {
       var base = novoRascunho();
-      ['nome', 'whats', 'endereco', 'referencia', 'itens', 'desconto', 'pagamento', 'nfe', 'cnpj', 'prazo', 'obs'].forEach(function (k) {
+      ['local', 'categoria', 'veiculo', 'nome', 'whats', 'endereco', 'referencia', 'itens', 'desconto', 'pagamento', 'prazo', 'obs'].forEach(function (k) {
         base[k] = JSON.parse(JSON.stringify(o[k] == null ? base[k] : o[k]));
       });
       var emEdicao = loadJson(KEY_DRAFT, null);
@@ -915,51 +981,6 @@
     });
     openModal($('modal-enviar'));
   }
-
-  // ===== Dados da empresa =====
-  var CAMPOS_EMPRESA = [
-    ['nome', 'Nome da empresa', 'text'],
-    ['slogan', 'Frase abaixo do nome', 'text'],
-    ['telefone', 'Telefone / WhatsApp', 'tel'],
-    ['endereco', 'Endereço', 'text'],
-    ['razaoSocial', 'Razão social', 'text'],
-    ['cnpj', 'CNPJ', 'text'],
-    ['instagram', 'Instagram', 'text'],
-    ['pix', 'Chave Pix (opcional)', 'text'],
-    ['validadeDias', 'Validade padrão (dias)', 'number'],
-    ['rodape', 'Texto do rodapé', 'textarea'],
-  ];
-
-  function renderEmpresa() {
-    var emp = empresa();
-    $('empresa-form').innerHTML = CAMPOS_EMPRESA.map(function (c) {
-      var v = escapeHtml(emp[c[0]] == null ? '' : emp[c[0]]);
-      var input = c[2] === 'textarea'
-        ? '<textarea id="emp-' + c[0] + '" rows="3">' + v + '</textarea>'
-        : '<input id="emp-' + c[0] + '" type="' + c[2] + '" value="' + v + '" autocomplete="off">';
-      return '<div class="field"><label for="emp-' + c[0] + '">' + c[1] + '</label>' + input + '</div>';
-    }).join('');
-    setStatus($('e-status'), '', '');
-  }
-
-  $('e-salvar').addEventListener('click', function () {
-    var padrao = window.EMPRESA_PADRAO || {};
-    var dif = {};
-    CAMPOS_EMPRESA.forEach(function (c) {
-      var v = $('emp-' + c[0]).value.trim();
-      if (c[0] === 'validadeDias') v = Math.max(1, parseInt(v, 10) || 7);
-      if (String(v) !== String(padrao[c[0]] == null ? '' : padrao[c[0]])) dif[c[0]] = v;
-    });
-    saveJson(KEY_EMPRESA, dif);
-    setStatus($('e-status'), 'Salvo! Os próximos orçamentos já saem com estes dados.', 'ok');
-  });
-
-  $('e-restaurar').addEventListener('click', function () {
-    if (!confirm('Voltar aos dados padrão da empresa neste aparelho?')) return;
-    localStorage.removeItem(KEY_EMPRESA);
-    renderEmpresa();
-    setStatus($('e-status'), 'Dados padrão restaurados.', 'ok');
-  });
 
   // ===== Modais =====
   function openModal(m) { m.classList.add('open'); }

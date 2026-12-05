@@ -13,34 +13,52 @@ A raiz do site abre a **Central** (`/app/`), a tela inicial com todos os apps:
 
 Cada app tem um botão de casinha no topo que volta para a Central.
 
-Visual: tema futurista comum a todos os apps em `shared/futuro.css` (preto,
-dourado, logo oficial em `shared/logo.png`, fontes Orbitron e Rajdhani
-guardadas em `shared/fonts/`, que funcionam sem internet).
+Visual: tema comum a todos os apps em `shared/futuro.css` (fundo escuro com
+luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
+ícone 3D na Central). Fonte **Exo 2** para textos e valores (números largos,
+fáceis de ler) e Orbitron só no relógio, guardadas em `shared/fonts/`
+(funcionam sem internet). Na tela inicial, a chave do logo é um canivete
+desenhado (`app/index.html`) que abre a lâmina ao entrar e a cada toque.
+
+Peças comuns em `shared/`:
+
+| Arquivo | O que faz |
+|---|---|
+| `veiculo.js` | Carro/Moto, **placa** no padrão Mercosul, marca, modelo e ano. A placa puxa marca/modelo/ano de registros anteriores (orçamentos do aparelho e serviços/socorros da planilha). Consulta em Detran/Senatran não é aberta ao público, por isso não é usada. |
+| `reportar.js` | Botão discreto **Reportar** no fim de toda tela. O relato vai para a aba `Reportes` da planilha dos socorros; sem internet, oferece mandar pelo WhatsApp da loja. |
+| `tabela-fonte.js` | De onde vem a tabela de preços: planilha ao vivo → `data.json` do site → última salva no aparelho. |
 
 ## Orçamento
 
 - Funciona sem internet e sem login. O PDF é gerado no próprio celular.
-- Os itens podem vir da tabela de valores (busca igual à da tabela, que
-  também funciona offline) ou ser digitados à mão.
-- **Formas de pagamento aceitas** (Pix, Dinheiro, Débito, Crédito 1x/2x/3x,
-  Boleto: pode marcar várias) e **NF-e Sim/Não** com CNPJ/CPF opcional.
-  Tudo isso sai no PDF e na mensagem do WhatsApp.
-- Para enviar: **1)** abre a conversa no WhatsApp com o resumo já escrito,
-  **2)** compartilha o PDF nessa conversa. O registro para o cliente fica
-  na conversa.
-- **Dados da empresa no PDF** (telefone, endereço, CNPJ, Pix, rodapé): preencha
-  em `app/assets/empresa.js` para valer em todos os aparelhos. Cada aparelho
-  também pode ajustar pela tela "Dados da empresa" da Central.
-- **Logo do PDF:** coloque uma imagem em `shared/logo.png` (fundo
-  escuro, quadrada). Sem ela, o PDF usa o logo da chave (`app/assets/logo.svg`).
+- Começa por **Interno (na loja) / Externo** e **Automotivo / Residencial /
+  Variáveis**. Em Automotivo: Carro/Moto, placa, marca, modelo e ano.
+- Os itens podem vir da tabela de valores ou ser digitados à mão.
+- **Formas de pagamento aceitas** (pode marcar várias). NF-e não entra no
+  orçamento: fica só em Serviços e Socorros.
+- **Desconto:** só aparece no PDF quando houver; mostra o valor em reais e
+  a porcentagem logo abaixo.
+- **Enviar:** o botão "Enviar PDF no WhatsApp" abre o compartilhamento do
+  celular com o PDF e uma mensagem curta (apresentação, número e validade).
+  Nenhum site consegue anexar o arquivo sozinho numa conversa: é preciso
+  escolher o contato. Cliente novo, fora da lista? "Abrir conversa" primeiro.
+- **Dados da empresa no PDF:** fixos em `app/assets/empresa.js`.
+
+## Tabela de preços
+
+A tabela pode ler a **planilha do Google ao vivo**: veja
+`tabelachaveirotimoteo/apps-script/README.md`. Enquanto isso não estiver
+configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
 
 ## Instalar no celular
 
 Abra o site no Chrome (Android) ou no Safari (iPhone) e use **Adicionar à
 tela inicial**. O ícone "Timóteo" abre a Central, e de lá todos os apps.
 
-## Serviços e socorros: pagamento e NF-e
+## Serviços e socorros
 
-Ao finalizar, o app exige a forma de pagamento (Pix, Dinheiro, Débito,
-Crédito 1x/2x/3x, Boleto) e se tem NF-e (Sim/Não). O CNPJ é opcional.
+- **Interno (na loja) / Externo** nos dois. Endereço obrigatório só no Externo.
+- Automotivo: Carro/Moto, placa (com busca nos registros), marca, modelo e ano.
+- Ao finalizar, o app exige a forma de pagamento (Pix, Dinheiro, Débito,
+  Crédito 1x/2x/3x, Boleto) e se tem NF-e (Sim/Não). O CNPJ é opcional.
 Detalhes em `socorro/apps-script/README.md`.

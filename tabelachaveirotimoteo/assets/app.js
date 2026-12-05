@@ -218,22 +218,32 @@
   function formatDate(iso) {
     try {
       const d = new Date(iso);
+      if (!iso || isNaN(d.getTime())) return '';
       return 'Atualizado em ' + d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     } catch (e) {
       return '';
     }
   }
 
-  fetch('data.json?ts=' + Date.now())
-    .then((r) => r.json())
-    .then((json) => {
-      data = json;
-      updatedEl.textContent = formatDate(json.updatedAt);
-      renderChips();
-      render();
-    })
+  function mostrar(json, origem) {
+    data = json;
+    const quando = origem === 'planilha'
+      ? 'Direto da planilha · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      : formatDate(json.updatedAt);
+    updatedEl.textContent = quando + (origem === 'aparelho' ? ' · sem internet: última tabela salva' : '');
+    if (!json.categories.some((c) => c.name === activeCategory)) activeCategory = 'Todas';
+    renderChips();
+    render();
+  }
+
+  // Abre na hora com a última tabela salva no aparelho e, em seguida,
+  // troca pela atual (planilha ao vivo, ou o data.json do site).
+  const salva = window.TabelaFonte.ultimaSalva();
+  if (salva) mostrar(salva.dados, 'aparelho-previa');
+  window.TabelaFonte.carregar()
+    .then((r) => mostrar(r.dados, r.origem))
     .catch(() => {
-      mainEl.innerHTML = '<div class="empty">Não foi possível carregar os dados.</div>';
+      if (!salva) mainEl.innerHTML = '<div class="empty">Não foi possível carregar os dados.</div>';
     });
 
   searchEl.addEventListener('input', render);

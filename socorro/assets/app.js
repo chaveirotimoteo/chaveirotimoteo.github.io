@@ -37,7 +37,6 @@
   document.getElementById('new-title').textContent = TEXTOS.novo;
   document.getElementById('detail-title').textContent = LIVRO === 'comercial' ? 'Serviço' : 'Atendimento';
   document.getElementById('f-submit').textContent = LIVRO === 'comercial' ? 'Registrar serviço' : 'Registrar atendimento';
-  document.getElementById('f-local-wrap').hidden = LIVRO !== 'comercial';
 
   const STATUS_LIST = ['Pendente', 'Devedor', 'Finalizado'];
   // Opções fechadas (iguais às do Code.gs): o registro sai sempre escrito
@@ -64,8 +63,7 @@
   const accountBody = document.getElementById('account-body');
 
   const fCategoria = document.getElementById('f-categoria');
-  const fTipoWrap = document.getElementById('f-tipo-wrap');
-  const fTipo = document.getElementById('f-tipo');
+  const fVeiculoEl = document.getElementById('f-veiculo');
   const fLocal = document.getElementById('f-local');
   const fCliente = document.getElementById('f-cliente');
   const fTelefone = document.getElementById('f-telefone');
@@ -87,8 +85,10 @@
   let verHistorico = false;
   let activeTab = 'Todos';
   let categoriaValue = 'Automotivo';
-  let tipoValue = 'Carro';
-  let localValue = 'Na loja';
+  // Socorro costuma ser na rua; serviço do horário comercial, no balcão.
+  const LOCAL_PADRAO = LIVRO === 'comercial' ? 'Interno' : 'Externo';
+  let localValue = LOCAL_PADRAO;
+  let veiculo = null;
   let lerPagamentoNovo = null;
 
   // ===== Utilidades =====
@@ -449,7 +449,7 @@
       <div class="top-row">
         <div>
           <div class="cliente">${escapeHtml(item.clienteNome || 'Sem nome')}</div>
-          <div class="meta">${item.local ? escapeHtml(item.local) + ' · ' : ''}${escapeHtml(item.categoria || '')}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''} · ${escapeHtml(item.tecnico || '')}</div>
+          <div class="meta">${item.local ? escapeHtml(nomeLocal(item.local)) + ' · ' : ''}${escapeHtml(item.categoria || '')}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''}${item.modelo || item.placa ? ' · ' + escapeHtml([item.modelo, window.Veiculo.formatarPlaca(item.placa)].filter(Boolean).join(' ')) : ''} · ${escapeHtml(item.tecnico || '')}</div>
         </div>
         <span class="badge ${STATUS_CLASS[item.status] || ''}">${escapeHtml(item.status || '')}</span>
       </div>
@@ -470,13 +470,26 @@
     });
   }
 
+  // "Na loja" (registros antigos) é o mesmo que "Interno".
+  function nomeLocal(l) {
+    return l === 'Na loja' ? 'Interno' : (l || '');
+  }
+
+  // Placa inteligente: primeiro nos registros já carregados na tela; se não
+  // achar, pergunta à planilha (socorros + comercial).
+  function buscarPlaca(placa) {
+    const p = window.Veiculo.limparPlaca(placa);
+    const local = items.find((it) => window.Veiculo.limparPlaca(it.placa) === p && (it.marca || it.modelo || it.ano));
+    if (local) return Promise.resolve({ tipo: local.tipo, marca: local.marca, modelo: local.modelo, ano: local.ano, fonte: 'registro de ' + formatDateTime(local.criadoEm).split(' às ')[0] });
+    return api('placa', { placa: p }).then((r) => r.veiculo).catch(() => null);
+  }
+
   function resetNewForm() {
     categoriaValue = 'Automotivo';
-    tipoValue = 'Carro';
     setSegmented(fCategoria, categoriaValue);
-    setSegmented(fTipo, tipoValue);
-    fTipoWrap.style.display = 'block';
-    localValue = 'Na loja';
+    veiculo = window.Veiculo.montar(fVeiculoEl, { comTipo: true, buscar: buscarPlaca });
+    fVeiculoEl.hidden = false;
+    localValue = LOCAL_PADRAO;
     setSegmented(fLocal, localValue);
     document.getElementById('f-pag-area').innerHTML = pagamentoHtml('f-pag', {});
     lerPagamentoNovo = bindPagamento('f-pag');
@@ -491,7 +504,7 @@
     if (!btn) return;
     categoriaValue = btn.dataset.value;
     setSegmented(fCategoria, categoriaValue);
-    fTipoWrap.style.display = categoriaValue === 'Automotivo' ? 'block' : 'none';
+    fVeiculoEl.hidden = categoriaValue !== 'Automotivo';
   });
 
   fLocal.addEventListener('click', (e) => {
@@ -499,13 +512,6 @@
     if (!btn) return;
     localValue = btn.dataset.value;
     setSegmented(fLocal, localValue);
-  });
-
-  fTipo.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    tipoValue = btn.dataset.value;
-    setSegmented(fTipo, tipoValue);
   });
 
   fFotos.addEventListener('change', () => {
@@ -521,7 +527,7 @@
 
   fSubmit.addEventListener('click', async () => {
     // No balcão da loja o endereço não faz sentido; no resto, é obrigatório.
-    const precisaEndereco = !(LIVRO === 'comercial' && localValue === 'Na loja');
+    const precisaEndereco = localValue === 'Externo';
     if (!fCliente.value.trim() || (precisaEndereco && !fEndereco.value.trim())) {
       setStatusMsg(newStatus, precisaEndereco ? 'Preencha ao menos cliente e endereço.' : 'Preencha ao menos o nome do cliente.', 'err');
       return;
@@ -530,11 +536,16 @@
     setStatusMsg(newStatus, 'Enviando fotos e registrando...', 'info');
     try {
       const fotos = await filesToPayload(fFotos.files);
+      const v = categoriaValue === 'Automotivo' ? veiculo.ler() : {};
       await api('create', {
         data: {
           categoria: categoriaValue,
-          tipo: categoriaValue === 'Automotivo' ? tipoValue : '',
-          local: LIVRO === 'comercial' ? localValue : '',
+          tipo: v.tipo || '',
+          marca: v.marca || '',
+          modelo: v.modelo || '',
+          ano: v.ano || '',
+          placa: v.placa || '',
+          local: localValue,
           ...lerPagamentoNovo(),
           clienteNome: fCliente.value.trim(),
           clienteTelefone: fTelefone.value.trim(),
@@ -575,9 +586,10 @@
         <div class="l">Cliente</div>
         <div class="v">${escapeHtml(item.clienteNome)} ${item.clienteTelefone ? '· ' + escapeHtml(item.clienteTelefone) : ''}</div>
       </div>
-      ${item.local ? '<div class="detail-row"><div class="l">Local</div><div class="v">' + escapeHtml(item.local) + '</div></div>' : ''}
+      ${item.local ? '<div class="detail-row"><div class="l">Local</div><div class="v">' + escapeHtml(nomeLocal(item.local)) + '</div></div>' : ''}
       <div class="detail-row"><div class="l">Endereço</div><div class="v">${escapeHtml(item.endereco) || '-'}</div></div>
       <div class="detail-row"><div class="l">Categoria</div><div class="v">${escapeHtml(item.categoria)}${item.tipo ? ' · ' + escapeHtml(item.tipo) : ''}</div></div>
+      ${item.marca || item.modelo || item.ano || item.placa ? '<div class="detail-row"><div class="l">Veículo</div><div class="v">' + escapeHtml(window.Veiculo.descrever(item, false)) + '</div></div>' : ''}
       <div class="detail-row"><div class="l">Técnico</div><div class="v">${escapeHtml(item.tecnico)}</div></div>
       <div class="detail-row"><div class="l">Descrição</div><div class="v">${escapeHtml(item.descricao) || '-'}</div></div>
       <div class="detail-row"><div class="l">Valor orçado</div><div class="v">${item.valorOrcado ? money.format(item.valorOrcado) : '-'}</div></div>
@@ -718,11 +730,12 @@
     area.innerHTML = `
       <div class="field"><label>Cliente</label><input id="e-cliente" value="${escapeHtml(item.clienteNome)}"></div>
       <div class="field"><label>Telefone</label><input id="e-telefone" value="${escapeHtml(item.clienteTelefone)}"></div>
-      ${LIVRO === 'comercial' ? `<div class="field"><label>Local</label>
+      <div class="field"><label>Local</label>
         <select id="e-local">
-          ${['Na loja', 'Externo'].map((l) => `<option value="${l}" ${l === item.local ? 'selected' : ''}>${l}</option>`).join('')}
+          ${['', 'Interno', 'Externo'].map((l) => `<option value="${l}" ${l === nomeLocal(item.local) ? 'selected' : ''}>${l || '—'}</option>`).join('')}
         </select>
-      </div>` : ''}
+      </div>
+      ${item.categoria === 'Automotivo' ? '<div id="e-veiculo"></div>' : ''}
       <div class="field"><label>Endereço</label><input id="e-endereco" value="${escapeHtml(item.endereco)}"></div>
       <div class="field"><label>Descrição</label><textarea id="e-descricao" rows="3">${escapeHtml(item.descricao)}</textarea></div>
       <div class="field"><label>Valor orçado (R$)</label><input id="e-valor-orcado" type="number" step="0.01" value="${item.valorOrcado || ''}"></div>
@@ -738,6 +751,11 @@
       <div id="edit-status"></div>
     `;
     const lerPagamentoEdit = bindPagamento('e-pag');
+    const eVeiculoEl = document.getElementById('e-veiculo');
+    const eVeiculo = eVeiculoEl ? window.Veiculo.montar(eVeiculoEl, {
+      comTipo: true, buscar: buscarPlaca,
+      valor: { tipo: item.tipo || 'Carro', placa: item.placa, marca: item.marca, modelo: item.modelo, ano: item.ano },
+    }) : null;
     document.getElementById('e-save').addEventListener('click', async () => {
       const editStatus = document.getElementById('edit-status');
       setStatusMsg(editStatus, 'Salvando...', 'info');
@@ -753,7 +771,8 @@
             valorFinal: document.getElementById('e-valor-final').value ? Number(document.getElementById('e-valor-final').value) : '',
             status: document.getElementById('e-status').value,
             observacoes: document.getElementById('e-obs').value.trim(),
-            local: LIVRO === 'comercial' ? document.getElementById('e-local').value : undefined,
+            local: document.getElementById('e-local').value || (item.local ? undefined : ''),
+            ...(eVeiculo ? eVeiculo.ler() : {}),
             ...lerPagamentoEdit(),
           },
         });

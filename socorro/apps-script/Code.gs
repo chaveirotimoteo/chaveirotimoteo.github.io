@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-05-3';
+var CODE_VERSION = '2026-12-05-4';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -63,12 +63,19 @@ var COLUMNS = [
   'Previsão de finalização', 'Data de finalização', 'Fotos', 'Observações',
   'Atualizado em', 'Atualizado por', 'Local',
   'Forma de pagamento', 'NF-e', 'CNPJ NF-e',
-  'Marca', 'Modelo', 'Ano', 'Placa',
+  'Marca', 'Modelo', 'Ano', 'Placa', 'Material usado',
 ];
 
 // "Interno" = feito na loja; "Externo" = no local do cliente. Registros
 // antigos do comercial têm "Na loja", que vale o mesmo que "Interno".
 var LOCAIS = ['Interno', 'Externo', 'Na loja'];
+
+// Texto digitado livre: no máximo 1000 letras e sem virar fórmula na
+// planilha (texto começando com = + - @).
+function textoLivre(v) {
+  var s = String(v == null ? '' : v).trim().slice(0, 1000);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
 
 // Placa só com letras e números, em maiúsculas: "abc-1d23" vira "ABC1D23".
 function limparPlaca(v) {
@@ -513,6 +520,7 @@ function rowToObject(header, row) {
     modelo: obj['Modelo'] || '',
     ano: obj['Ano'] === undefined || obj['Ano'] === '' ? '' : String(obj['Ano']),
     placa: obj['Placa'] || '',
+    material: obj['Material usado'] || '',
   };
 }
 
@@ -626,6 +634,8 @@ function setStatus(livro, id, status, data, user) {
     // Pagamento e nota são confirmados ao finalizar (ou ao marcar devedor,
     // com a forma combinada). Só grava o que veio preenchido.
     if (data.formaPagamento) sheet.getRange(row, col('Forma de pagamento')).setValue(data.formaPagamento);
+    // Material usado (peças, chaves, controles...), informado ao finalizar.
+    if (data.material !== undefined) sheet.getRange(row, col('Material usado')).setValue(textoLivre(data.material));
     if (data.nfe) {
       sheet.getRange(row, col('NF-e')).setValue(data.nfe);
       sheet.getRange(row, col('CNPJ NF-e')).setValue(data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '');
@@ -649,6 +659,7 @@ function editService(livro, id, data, user) {
   if (data.cnpjNfe !== undefined) data.cnpjNfe = data.nfe === 'Não' ? '' : textoSeguro(data.cnpjNfe);
   if (data.ano !== undefined) data.ano = textoSeguro(data.ano);
   if (data.placa !== undefined) data.placa = limparPlaca(data.placa);
+  if (data.material !== undefined) data.material = textoLivre(data.material);
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
@@ -661,7 +672,7 @@ function editService(livro, id, data, user) {
     descricao: 'Descrição', valorOrcado: 'Valor orçado', valorFinal: 'Valor final',
     status: 'Status', previsao: 'Previsão de finalização', observacoes: 'Observações',
     local: 'Local', formaPagamento: 'Forma de pagamento', nfe: 'NF-e', cnpjNfe: 'CNPJ NF-e',
-    marca: 'Marca', modelo: 'Modelo', ano: 'Ano', placa: 'Placa',
+    marca: 'Marca', modelo: 'Modelo', ano: 'Ano', placa: 'Placa', material: 'Material usado',
   };
   Object.keys(map).forEach(function (key) {
     if (data[key] !== undefined) sheet.getRange(row, col(map[key])).setValue(data[key]);

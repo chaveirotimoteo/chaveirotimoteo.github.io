@@ -59,6 +59,6 @@ tela inicial**. O ícone "Timóteo" abre a Central, e de lá todos os apps.
 
 - **Interno (na loja) / Externo** nos dois. Endereço obrigatório só no Externo.
 - Automotivo: Carro/Moto, placa (com busca nos registros), marca, modelo e ano.
-- Ao finalizar, o app exige a forma de pagamento (Pix, Dinheiro, Débito,
+- Ao finalizar: campo **Material usado** e, obrigatória, a forma de pagamento (Pix, Dinheiro, Débito,
   Crédito 1x/2x/3x, Boleto) e se tem NF-e (Sim/Não). O CNPJ é opcional.
 Detalhes em `socorro/apps-script/README.md`.

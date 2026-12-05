@@ -187,11 +187,13 @@ function rows(name) {
   await p.click('#fin-ok');
   check('finalizar sem informar NF-e é bloqueado', (await p.textContent('#fin-status')).includes('NF-e'));
   await p.click('#fin-pag-nfe button[data-value="Não"]');
+  await p.fill('#fin-material', '1 chave canivete HU66\n1 bateria CR2032');
   await p.screenshot({ path: OUT + 'finalizar.png' });
   await p.click('#fin-ok');
   await p.waitForSelector('#modal-finalizar.open', { state: 'detached', timeout: 5000 }).catch(()=>{}); await p.waitForFunction(() => !document.querySelector('#modal-finalizar').classList.contains('open'), null, { timeout: 5000 }); await p.waitForTimeout(300);
   r = rows('Comercial');
   check('finalizado com valor 1.234,56', r[0]['Status'] === 'Finalizado' && r[0]['Valor final'] === 1234.56, r[0]['Status'] + ' ' + r[0]['Valor final']);
+  check('material usado gravado ao finalizar', r[0]['Material usado'] === '1 chave canivete HU66\n1 bateria CR2032', JSON.stringify(r[0]['Material usado']));
   check('pagamento Crédito 3x, NF-e Não, CNPJ limpo', r[0]['Forma de pagamento'] === 'Crédito 3x' && r[0]['NF-e'] === 'Não' && r[0]['CNPJ NF-e'] === '');
 
   // Correção (admin): volta a ter nota, sem CNPJ
@@ -199,10 +201,13 @@ function rows(name) {
   await p.click('#detail-body button[data-action="editar"]');
   await p.click('#e-pag-nfe button[data-value="Sim"]');
   await p.click('#e-pag-forma button[data-value="Boleto"]');
+  check('correção mostra o material usado', (await p.inputValue('#e-material')).includes('HU66'));
+  await p.fill('#e-material', '1 chave canivete HU66');
   await p.click('#e-save');
   await p.waitForTimeout(800);
   r = rows('Comercial');
   check('correção do admin grava Boleto + NF-e Sim sem CNPJ', r[0]['Forma de pagamento'] === 'Boleto' && r[0]['NF-e'] === 'Sim' && r[0]['CNPJ NF-e'] === '', JSON.stringify([r[0]['Forma de pagamento'], r[0]['NF-e'], r[0]['CNPJ NF-e']]));
+  check('correção altera o material usado', r[0]['Material usado'] === '1 chave canivete HU66');
   check('correção registrada no nome de quem fez', String(r[0]['Atualizado por']).includes('(correção)'));
 
   // Devedor e reabrir

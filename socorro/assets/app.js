@@ -595,6 +595,7 @@
       <div class="detail-row"><div class="l">Valor orçado</div><div class="v">${item.valorOrcado ? money.format(item.valorOrcado) : '-'}</div></div>
       ${item.valorFinal ? '<div class="detail-row"><div class="l">Valor final</div><div class="v">' + money.format(item.valorFinal) + '</div></div>' : ''}
       <div class="detail-row"><div class="l">Forma de pagamento</div><div class="v">${escapeHtml(item.formaPagamento) || '-'}</div></div>
+      ${item.material ? '<div class="detail-row"><div class="l">Material usado</div><div class="v">' + escapeHtml(item.material).replace(/\n/g, '<br>') + '</div></div>' : ''}
       <div class="detail-row"><div class="l">NF-e</div><div class="v">${escapeHtml(textoNfe(item)) || '-'}</div></div>
       <div class="detail-row"><div class="l">Aberto em</div><div class="v">${escapeHtml(formatDateTime(item.criadoEm))}</div></div>
       ${item.previsao ? '<div class="detail-row"><div class="l">Previsão</div><div class="v">' + escapeHtml(formatDateTime(item.previsao)) + '</div></div>' : ''}
@@ -693,6 +694,11 @@
         <input type="text" id="fin-valor" inputmode="decimal" placeholder="0,00" value="${valorAtual ? String(valorAtual).replace('.', ',') : ''}">
       </div>
       ${pagamentoHtml('fin-pag', item)}
+      <div class="field">
+        <label for="fin-material">Material usado</label>
+        <textarea id="fin-material" rows="3" maxlength="1000" placeholder="Ex.: 1 chave canivete HU66, 1 bateria CR2032, 2 chaves Yale">${escapeHtml(item.material || '')}</textarea>
+        <p class="hint">Peças, chaves, controles, baterias... o que saiu do estoque neste serviço.</p>
+      </div>
       <div id="fin-status"></div>
       <button class="btn" id="fin-ok">${finalizando ? 'Confirmar finalização' : 'Confirmar devedor'}</button>
     `;
@@ -711,7 +717,8 @@
       okBtn.disabled = true;
       setStatusMsg(statusEl, 'Atualizando...', 'info');
       try {
-        await api('setStatus', { id: item.id, status: novoStatus, data: Object.assign({ valorFinal }, pag) });
+        const material = document.getElementById('fin-material').value.trim();
+        await api('setStatus', { id: item.id, status: novoStatus, data: Object.assign({ valorFinal, material }, pag) });
         setStatusMsg(statusEl, 'Atualizado!', 'ok');
         await loadItems();
         setTimeout(() => { closeModal(modalFinalizar); closeModal(modalDetail); }, 500);
@@ -746,6 +753,7 @@
         </select>
       </div>
       ${pagamentoHtml('e-pag', item)}
+      <div class="field"><label>Material usado</label><textarea id="e-material" rows="2" maxlength="1000">${escapeHtml(item.material || '')}</textarea></div>
       <div class="field"><label>Observações</label><textarea id="e-obs" rows="2">${escapeHtml(item.observacoes)}</textarea></div>
       <button class="btn" id="e-save">Salvar correção</button>
       <div id="edit-status"></div>
@@ -771,6 +779,7 @@
             valorFinal: document.getElementById('e-valor-final').value ? Number(document.getElementById('e-valor-final').value) : '',
             status: document.getElementById('e-status').value,
             observacoes: document.getElementById('e-obs').value.trim(),
+            material: document.getElementById('e-material').value.trim(),
             local: document.getElementById('e-local').value || (item.local ? undefined : ''),
             ...(eVeiculo ? eVeiculo.ler() : {}),
             ...lerPagamentoEdit(),

@@ -231,3 +231,11 @@ reaproveitá-las a partir dali.
 Depois de colar o Code.gs novo: **Implantar › Gerenciar implantações ›
 editar › Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1`
 que aparece `Versão implantada: 2026-12-05-3`.
+
+## Material usado (versão 2026-12-05-4)
+
+Ao finalizar (ou marcar devedor), o app pede o **Material usado** (peças,
+chaves, controles, baterias). Fica na coluna nova **Material usado**, criada
+sozinha, aparece no detalhe e pode ser corrigido pelo administrador.
+Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
+Nova versão**, e confira `?diag=1` → `Versão implantada: 2026-12-05-4`.

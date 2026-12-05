@@ -11,9 +11,10 @@
 window.EMPRESA_PADRAO = {
   nome: 'Chaveiro Timóteo',
   slogan: 'Chaveiro automotivo e residencial',
-  telefone: '',      // ex: (31) 99999-9999
-  endereco: '',      // ex: Rua Exemplo, 123 — Centro, Timóteo/MG
-  cnpj: '',          // ex: 00.000.000/0001-00
+  razaoSocial: 'G Timoteo Chaveiro',
+  telefone: '(19) 98126-2585',
+  endereco: "Av. da Amizade, 2311 — Jd. Europa, Santa Bárbara d'Oeste/SP",
+  cnpj: '11.712.950/0001-65',
   instagram: '',     // ex: @chaveirotimoteo
   pix: '',           // chave Pix, se quiser que apareça no orçamento
   validadeDias: 7,

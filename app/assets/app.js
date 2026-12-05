@@ -416,7 +416,7 @@
 
   function validar(o) {
     if (!o.nome.trim()) return 'Informe o nome do cliente.';
-    if (!whatsNumber(o.whats)) return 'Informe o WhatsApp com DDD, ex.: (31) 99999-9999.';
+    if (!whatsNumber(o.whats)) return 'Informe o WhatsApp com DDD, ex.: (19) 99999-9999.';
     var validos = o.itens.filter(function (it) { return it.desc.trim(); });
     if (!validos.length) return 'Adicione ao menos um serviço ou peça.';
     if (o.itens.some(function (it) { return it.desc.trim() && !(Number(it.valor) > 0); })) {
@@ -590,10 +590,14 @@
     }
     doc.text(emp.nome || 'Chaveiro Timóteo', tx, 56, { size: 20, bold: true, color: GOLD });
     if (emp.slogan) doc.text(emp.slogan, tx, 72, { size: 9.5, color: '#c9c9c0' });
-    var contato1 = [emp.telefone ? 'WhatsApp ' + emp.telefone : '', emp.instagram].filter(Boolean).join('   ·   ');
-    var contato2 = [emp.endereco, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join('   ·   ');
-    if (contato1) doc.text(contato1, tx, 89, { size: 8.5, color: '#a5a59d' });
-    if (contato2) doc.text(contato2, tx, 101, { size: 8.5, color: '#a5a59d' });
+    var contatos = [
+      [emp.telefone ? 'WhatsApp ' + emp.telefone : '', emp.instagram].filter(Boolean).join('   ·   '),
+      emp.endereco || '',
+      [emp.razaoSocial, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join('   ·   '),
+    ].filter(Boolean);
+    contatos.forEach(function (c, i) {
+      doc.text(c, tx, 87 + i * 11, { size: 8.5, color: '#a5a59d' });
+    });
 
     doc.text('ORÇAMENTO', R, 50, { size: 17, bold: true, color: '#ffffff', align: 'right' });
     doc.text('Nº ' + o.numero, R, 66, { size: 10, bold: true, color: GOLD, align: 'right' });
@@ -821,6 +825,7 @@
     ['slogan', 'Frase abaixo do nome', 'text'],
     ['telefone', 'Telefone / WhatsApp', 'tel'],
     ['endereco', 'Endereço', 'text'],
+    ['razaoSocial', 'Razão social', 'text'],
     ['cnpj', 'CNPJ', 'text'],
     ['instagram', 'Instagram', 'text'],
     ['pix', 'Chave Pix (opcional)', 'text'],

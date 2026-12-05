@@ -167,7 +167,7 @@ mesmo login, aberto pelo endereço `/socorro/?livro=comercial`. Na Central
 **Para ativar:** cole o `Code.gs` novo no Apps Script e publique em
 **Implantar → Gerenciar implantações → editar (lápis) → Versão: Nova versão**.
 Assim a URL `/exec` continua a mesma. Para conferir, abra a URL com `?diag=1`:
-tem que mostrar `Versão implantada: 2026-12-06-1` (ou mais nova).
+tem que mostrar `Versão implantada: 2026-12-05-2` (ou mais nova).
 
 Enquanto o Apps Script estiver na versão antiga, a tela de Serviços se recusa
 a entrar e avisa para atualizar. Isso é de propósito, para os serviços não
@@ -195,3 +195,22 @@ são acrescentadas sozinhas no fim das abas `Socorros` e `Comercial`.
 
 Teste automático (planilha simulada + navegador): `node testes/socorro-e2e.js`
 (com `python3 -m http.server 8765` rodando na raiz do repositório).
+
+## Login que fica salvo no celular
+
+A pessoa entra com o Google **só no primeiro acesso** de cada celular. Depois disso:
+
+- O Apps Script troca o crachá do Google (que vence em ~1 hora) por uma
+  **sessão própria**, salva no celular. Ela vale para Socorros e Serviços
+  e para a Central inteira, que é um ícone só.
+- A sessão **não vence enquanto o celular for usado**. Só vence depois de
+  **1 ano sem nenhum uso** (`SESSAO_DIAS_SEM_USO` no Code.gs).
+- **Tirar a pessoa de "Quem pode acessar" corta o acesso na hora**, em
+  todos os celulares dela. É o que fazer se um celular for perdido.
+- **"Sair desta conta"** apaga a sessão daquele celular.
+- Para desconectar todo mundo de uma vez: rode `encerrarTodasAsSessoes`
+  pelo editor do Apps Script (menu Executar).
+
+As sessões ficam em **Configurações do projeto → Propriedades do script**,
+guardadas só como um resumo (hash). Não aparecem na planilha e não dá para
+reaproveitá-las a partir dali.

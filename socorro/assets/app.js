@@ -173,10 +173,51 @@
   }
 
   // ===== Login com Google =====
-  // O "crachá" (ID token) fica só na memória da aba aberta. Fechou o app,
-  // some — nada de credencial guardada no aparelho.
+  // Login que fica no celular: no primeiro acesso a pessoa entra com o
+  // Google; o Apps Script devolve uma SESSÃO longa, guardada aqui
+  // (localStorage), que vale para Socorros e Serviços e dura enquanto o
+  // celular for usado (vence após 1 ano parado). Tirar a pessoa da lista de
+  // acesso corta na hora, e "Sair desta conta" apaga a sessão.
+  //
+  // Reserva para o Apps Script antigo (sem sessão): o crachá do Google
+  // (~1 hora) fica só enquanto o app estiver aberto (sessionStorage).
+  const CHAVE_LOGIN = 'socorro-sessao';
+  const CHAVE_SESSAO = 'socorro-crachá';
+  let sessao = null;
+  try { sessao = localStorage.getItem(CHAVE_LOGIN); } catch (e) { sessao = null; }
+
+  function guardarSessao(valor) {
+    sessao = valor;
+    try { localStorage.setItem(CHAVE_LOGIN, valor); } catch (e) { /* modo privado: só na memória */ }
+  }
+
+  function guardarCracha(token) {
+    try { sessionStorage.setItem(CHAVE_SESSAO, token); } catch (e) { /* modo privado: só na memória */ }
+  }
+
+  function esquecerCracha() {
+    sessao = null;
+    try { localStorage.removeItem(CHAVE_LOGIN); } catch (e) { /* nada a fazer */ }
+    try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* nada a fazer */ }
+  }
+
+  // Lê o crachá guardado se ainda faltar pelo menos 1 minuto para expirar.
+  function crachaGuardado() {
+    let token = null;
+    try { token = sessionStorage.getItem(CHAVE_SESSAO); } catch (e) { return null; }
+    if (!token) return null;
+    try {
+      const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const dados = JSON.parse(atob(b64 + '==='.slice((b64.length + 3) % 4)));
+      if (Number(dados.exp) * 1000 > Date.now() + 60000) return token;
+    } catch (e) { /* token ilegível: descarta */ }
+    try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* nada a fazer */ }
+    return null;
+  }
+
   function onCredential(response) {
     idToken = response.credential;
+    guardarCracha(idToken);
     startSession();
   }
 
@@ -217,8 +258,11 @@
     setTimeout(() => waitForGoogle(tries - 1), 300);
   }
 
-  function showLogin(message) {
-    idToken = null;
+  // manterCracha: numa falha de rede o crachá continua guardado, para a
+  // próxima tentativa não exigir login de novo.
+  function showLogin(message, manterCracha) {
+    idToken = manterCracha ? idToken : null;
+    if (!manterCracha) esquecerCracha();
     currentUser = null;
     appEl.hidden = true;
     loginScreen.style.display = 'flex';
@@ -226,6 +270,8 @@
   }
 
   function logout() {
+    // Avisa o Apps Script para apagar a sessão deste celular (sem esperar).
+    if (sessao) api('logout', {}).catch(() => {});
     if (window.google && google.accounts && google.accounts.id) {
       google.accounts.id.disableAutoSelect();
     }
@@ -243,13 +289,19 @@
         throw new Error('O Apps Script ainda está na versão antiga, sem a aba de serviços do horário comercial. Atualize o Code.gs e publique uma nova versão (veja socorro/apps-script/README.md).');
       }
       currentUser = res.user;
+      if (res.sessao) {
+        // Daqui pra frente usa a sessão longa; o crachá do Google não é mais preciso.
+        guardarSessao(res.sessao);
+        idToken = null;
+        try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* nada a fazer */ }
+      }
       loginScreen.style.display = 'none';
       appEl.hidden = false;
       setStatusMsg(loginStatus, '', '');
       renderUserChip();
       await loadItems();
     } catch (err) {
-      showLogin(err.message);
+      showLogin(err.message, !err.authFailed);
     }
   }
 
@@ -258,7 +310,8 @@
     if (!CONFIG.API_URL || CONFIG.API_URL.indexOf('COLE_AQUI') === 0) {
       throw new Error('O app ainda não foi conectado à planilha.');
     }
-    const body = Object.assign({ action, idToken, livro: LIVRO }, payload);
+    const credencial = sessao ? { sessao } : { idToken };
+    const body = Object.assign({ action, livro: LIVRO }, credencial, payload);
     const res = await fetch(CONFIG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -834,6 +887,17 @@
 
   // ===== Início =====
   waitForGoogle(20);
+
+  // Celular que já entrou uma vez: vai direto para a lista, sem login.
+  if (sessao) {
+    startSession();
+  } else {
+    const tokenSalvo = crachaGuardado();
+    if (tokenSalvo) {
+      idToken = tokenSalvo;
+      startSession();
+    }
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

@@ -52,15 +52,18 @@ const ss = {
   getName: () => 'Planilha teste',
 };
 const files = {};
+const props = {};
 const ctx = {
   SpreadsheetApp: { getActiveSpreadsheet: () => ss },
   UrlFetchApp: {
     fetch(url) {
       const tok = decodeURIComponent(url.split('id_token=')[1] || '');
-      const ok = tok.startsWith('tok-');
+      let email = '';
+      try { if (tok.startsWith('tok.')) email = JSON.parse(Buffer.from(tok.split('.')[1], 'base64').toString()).email; } catch (e) { email = ''; }
+      const ok = !!email;
       return {
         getResponseCode: () => (ok ? 200 : 400),
-        getContentText: () => JSON.stringify({ aud: ctx.CLIENT_ID, email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3600), email: tok.slice(4), name: 'Teste' }),
+        getContentText: () => JSON.stringify({ aud: ctx.CLIENT_ID, email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3600), email, name: 'Teste' }),
       };
     },
   },
@@ -70,6 +73,10 @@ const ctx = {
     base64Decode: (b) => Array.from(Buffer.from(b, 'base64')),
     base64Encode: (a) => Buffer.from(a).toString('base64'),
     newBlob: (bytes, mime, name) => ({ bytes, mime, name }),
+    DigestAlgorithm: { SHA_256: 'sha256' },
+    Charset: { UTF_8: 'utf8' },
+    computeDigest: (alg, str) => Array.from(crypto.createHash('sha256').update(str).digest()),
+    base64EncodeWebSafe: (a) => Buffer.from(a).toString('base64url'),
   },
   DriveApp: {
     getFoldersByName: () => ({ hasNext: () => false }),
@@ -78,6 +85,12 @@ const ctx = {
     getRootFolder: () => ({}),
   },
   Logger: { log: () => {} },
+  PropertiesService: { getScriptProperties: () => ({
+    getProperty: (k) => (k in props ? props[k] : null),
+    setProperty: (k, v) => { props[k] = String(v); },
+    deleteProperty: (k) => { delete props[k]; },
+    getProperties: () => Object.assign({}, props),
+  }) },
   console,
 };
 vm.createContext(ctx);
@@ -85,10 +98,11 @@ vm.runInContext(fs.readFileSync(ROOT + '/socorro/apps-script/Code.gs', 'utf8'), 
 ctx.CLIENT_ID = vm.runInContext('CLIENT_ID', ctx);
 
 let simularBackendAntigo = false;
+const TOK = (email) => 'tok.' + Buffer.from(JSON.stringify({ email, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64').replace(/=+$/, '') + '.sig';
 function gas(body) {
   const out = ctx.doPost({ postData: { contents: body } });
   if (simularBackendAntigo) {
-    const j = JSON.parse(out.s); delete j.livros; return JSON.stringify(j);
+    const j = JSON.parse(out.s); delete j.livros; delete j.sessao; return JSON.stringify(j);
   }
   return out.s;
 }
@@ -96,7 +110,7 @@ function gas(body) {
 // ---------- Login do Google simulado ----------
 const GSI = `window.google={accounts:{id:{
   initialize(o){this.cb=o.callback;},
-  renderButton(el){const b=document.createElement('button');b.id='fake-login';b.textContent='Entrar (teste)';b.onclick=()=>this.cb({credential:'tok-willliantimoteo@gmail.com'});el.appendChild(b);},
+  renderButton(el){const b=document.createElement('button');b.id='fake-login';b.textContent='Entrar (teste)';b.onclick=()=>this.cb({credential:'tok.'+btoa(JSON.stringify({email:'willliantimoteo@gmail.com',exp:Math.floor(Date.now()/1000)+3600})).replace(/=+$/,'')+'.sig'});el.appendChild(b);},
   disableAutoSelect(){}}}};`;
 
 const results = [];
@@ -190,10 +204,13 @@ function rows(name) {
   await p.waitForSelector('#modal-finalizar.open', { state: 'detached', timeout: 5000 }).catch(()=>{}); await p.waitForFunction(() => !document.querySelector('#modal-finalizar').classList.contains('open'), null, { timeout: 5000 }); await p.waitForTimeout(300);
   check('marcar devedor sem exigir pagamento', rows('Comercial')[0]['Status'] === 'Devedor');
 
+  // ===== Ícone único: voltar à Central e entrar em Socorros sem novo login =====
+  await p.goto(BASE + '/app/');
+  await p.click('a.tile[href="../socorro/"]');
+  await p.waitForSelector('.service-card', { timeout: 5000 });
+  check('Central → Socorros entra direto, sem pedir login de novo', await p.isHidden('#login-screen'));
+
   // ===== Socorros =====
-  await p.goto(BASE + '/socorro/');
-  await p.click('#fake-login');
-  await p.waitForSelector('.service-card');
   check('lista de socorros mostra o registro antigo', (await p.textContent('#main')).includes('Cliente Antigo'));
   check('aba antiga ganhou as colunas novas', ['Local', 'Forma de pagamento', 'NF-e', 'CNPJ NF-e'].every((k) => sheets.Socorros.d[0].includes(k)));
   check('campo Local não aparece no socorro', await p.isHidden('#f-local-wrap'));
@@ -218,6 +235,56 @@ function rows(name) {
   const antigo = rows('Socorros').find((x) => x['ID'] === 'old-1');
   check('registro antigo finalizado com valor orçado e Dinheiro', antigo['Status'] === 'Finalizado' && antigo['Valor final'] === 150 && antigo['Forma de pagamento'] === 'Dinheiro', JSON.stringify([antigo['Status'], antigo['Valor final']]));
 
+  // ===== Sessão longa: continua logado mesmo com o crachá do Google vencido =====
+  check('sessão longa salva no celular', !!(await p.evaluate(() => localStorage.getItem('socorro-sessao'))));
+  await p.evaluate(() => sessionStorage.clear());
+  const realNow = Date.now;
+  ctx.Date = class extends Date { static now() { return realNow() + 200 * 24 * 3600 * 1000; } };
+  await p.goto(BASE + '/socorro/?livro=comercial');
+  await p.waitForSelector('.service-card', { timeout: 5000 });
+  check('200 dias depois, ainda entra sem login', await p.isHidden('#login-screen'));
+  ctx.Date = Date;
+  check('nenhum crachá do Google guardado depois da sessão', (await p.evaluate(() => sessionStorage.getItem('socorro-crachá'))) === null);
+
+  // ===== Tirar alguém da lista derruba a sessão dele na hora =====
+  const sessAdmin = await p.evaluate(() => localStorage.getItem('socorro-sessao'));
+  JSON.parse(gas(JSON.stringify({ action: 'saveUser', sessao: sessAdmin, livro: 'socorro', data: { email: 'tecnico@gmail.com', nome: 'Técnico', perfil: 'Técnico' } })));
+  const sTec = JSON.parse(gas(JSON.stringify({ action: 'session', idToken: TOK('tecnico@gmail.com'), livro: 'socorro' })));
+  check('técnico cadastrado recebe sessão', sTec.ok && !!sTec.sessao);
+  check('sessão do técnico funciona', JSON.parse(gas(JSON.stringify({ action: 'list', sessao: sTec.sessao, livro: 'socorro' }))).ok === true);
+  JSON.parse(gas(JSON.stringify({ action: 'deleteUser', sessao: sessAdmin, livro: 'socorro', email: 'tecnico@gmail.com' })));
+  const depois = JSON.parse(gas(JSON.stringify({ action: 'list', sessao: sTec.sessao, livro: 'socorro' })));
+  check('removido da lista: sessão recusada na hora', depois.ok === false && depois.authFailed === true);
+  const sTec2 = JSON.parse(gas(JSON.stringify({ action: 'session', idToken: TOK('willliantimoteo@gmail.com'), livro: 'socorro' })));
+  const agoraReal = Date.now;
+  ctx.Date = class extends Date { static now() { return agoraReal() + 400 * 24 * 3600 * 1000; } };
+  const vencida = JSON.parse(gas(JSON.stringify({ action: 'list', sessao: sTec2.sessao, livro: 'socorro' })));
+  ctx.Date = Date;
+  check('sessão parada há mais de 1 ano vence', vencida.ok === false && vencida.authFailed === true && /falta de uso/.test(vencida.error), vencida.error);
+  const falsa = JSON.parse(gas(JSON.stringify({ action: 'list', sessao: 'inventada', livro: 'socorro' })));
+  check('sessão inventada é recusada', falsa.ok === false && falsa.authFailed === true);
+  check('nenhuma sessão guardada em texto puro', !Object.keys(props).some((k) => k.includes(sessAdmin)) && !Object.values(props).some((v) => v.includes(sessAdmin)));
+
+  // ===== Sair da conta apaga o crachá =====
+  await p.click('#user-chip');
+  await p.click('#btn-logout');
+  await p.waitForTimeout(500);
+  const sessaoNoServidor = JSON.parse(gas(JSON.stringify({ action: 'list', sessao: sessAdmin, livro: 'socorro' })));
+  check('"Sair" apaga a sessão também no Apps Script', sessaoNoServidor.ok === false);
+  await p.goto(BASE + '/socorro/?livro=comercial');
+  await p.waitForTimeout(600);
+  check('depois de "Sair", volta a pedir login', await p.isVisible('#fake-login') && await p.isHidden('#app'));
+
+  // ===== Crachá expirado não é reaproveitado =====
+  await p.evaluate(() => {
+    const exp = Math.floor(Date.now() / 1000) - 10;
+    const corpo = btoa(JSON.stringify({ exp })).replace(/=+$/, '');
+    sessionStorage.setItem('socorro-crachá', 'x.' + corpo + '.y');
+  });
+  await p.reload();
+  await p.waitForTimeout(600);
+  check('crachá vencido não entra sozinho', await p.isVisible('#fake-login') && await p.isHidden('#app'));
+
   // ===== Backend antigo: Serviços recusa entrar =====
   simularBackendAntigo = true;
   await p.goto(BASE + '/socorro/?livro=comercial');
@@ -227,13 +294,13 @@ function rows(name) {
   simularBackendAntigo = false;
 
   // ===== Backend recusa valores fora da lista =====
-  const bad = JSON.parse(gas(JSON.stringify({ action: 'create', idToken: 'tok-willliantimoteo@gmail.com', livro: 'comercial', data: { clienteNome: 'x', formaPagamento: 'Cheque' } })));
+  const bad = JSON.parse(gas(JSON.stringify({ action: 'create', idToken: TOK('willliantimoteo@gmail.com'), livro: 'comercial', data: { clienteNome: 'x', formaPagamento: 'Cheque' } })));
   check('backend recusa forma de pagamento fora da lista', bad.ok === false && /inválida/.test(bad.error));
   const semLogin = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: 'xx', livro: 'comercial' })));
   check('backend recusa sem login válido', semLogin.ok === false && semLogin.authFailed === true);
-  const estranho = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: 'tok-willliantimoteo@gmail.com', livro: 'hack' })));
+  const estranho = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: TOK('willliantimoteo@gmail.com'), livro: 'hack' })));
   check('backend recusa livro desconhecido', estranho.ok === false);
-  const intruso = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: 'tok-estranho@gmail.com', livro: 'comercial' })));
+  const intruso = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: TOK('estranho@gmail.com'), livro: 'comercial' })));
   check('conta fora da lista não entra', intruso.ok === false && intruso.authFailed === true);
 
   check('sem erros de JavaScript na página', errs.length === 0, errs.join(' | '));

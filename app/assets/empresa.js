@@ -5,7 +5,7 @@
  * ainda pode ajustar pela tela "Dados da empresa" do app (fica salvo só
  * nele) — mas o certo é preencher aqui, uma vez, para todo mundo.
  *
- * Para trocar o logo do PDF, ponha uma imagem em app/assets/logo-pdf.png
+ * Para trocar o logo do PDF, ponha uma imagem em shared/logo.png
  * (fundo escuro, de preferência quadrada). Sem ela, o PDF usa o logo.svg.
  */
 window.EMPRESA_PADRAO = {
@@ -18,6 +18,5 @@ window.EMPRESA_PADRAO = {
   instagram: '',     // ex: @chaveirotimoteo
   pix: '',           // chave Pix, se quiser que apareça no orçamento
   validadeDias: 7,
-  pagamento: 'Pix, dinheiro ou cartão',
   rodape: 'Orçamento sem compromisso. Valores sujeitos a confirmação após avaliação no local.',
 };

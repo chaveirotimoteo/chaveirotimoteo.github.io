@@ -17,13 +17,15 @@
   const TEXTOS = {
     socorro: {
       titulo: 'Controle de Socorro',
-      tagline: 'Controle de socorro',
+      cabecalho: 'Socorros',
+      tagline: 'Fora do horário comercial',
       pagina: 'Chaveiro Timóteo — Controle de Socorro',
       novo: 'Novo atendimento',
     },
     comercial: {
       titulo: 'Serviços',
-      tagline: 'Serviços · horário comercial',
+      cabecalho: 'Serviços',
+      tagline: 'Horário comercial',
       pagina: 'Chaveiro Timóteo — Serviços (horário comercial)',
       novo: 'Novo serviço',
     },
@@ -31,15 +33,16 @@
   document.title = TEXTOS.pagina;
   document.getElementById('login-title').textContent = TEXTOS.titulo;
   document.getElementById('tagline').textContent = TEXTOS.tagline;
+  document.getElementById('app-title').textContent = TEXTOS.cabecalho;
   document.getElementById('new-title').textContent = TEXTOS.novo;
+  document.getElementById('detail-title').textContent = LIVRO === 'comercial' ? 'Serviço' : 'Atendimento';
   document.getElementById('f-submit').textContent = LIVRO === 'comercial' ? 'Registrar serviço' : 'Registrar atendimento';
   document.getElementById('f-local-wrap').hidden = LIVRO !== 'comercial';
-  // O triângulo de alerta é a marca do socorro; os serviços usam a chave da Central.
-  if (LIVRO === 'comercial') {
-    document.querySelectorAll('.mark img, .login-mark img').forEach((img) => { img.src = '../app/assets/logo.svg'; });
-  }
 
   const STATUS_LIST = ['Pendente', 'Devedor', 'Finalizado'];
+  // Opções fechadas (iguais às do Code.gs): o registro sai sempre escrito
+  // do mesmo jeito, o que permite somar por forma de pagamento depois.
+  const FORMAS_PAGAMENTO = ['Pix', 'Dinheiro', 'Débito', 'Crédito 1x', 'Crédito 2x', 'Crédito 3x', 'Boleto'];
   const STATUS_CLASS = { Pendente: 'badge-pendente', Devedor: 'badge-devedor', Finalizado: 'badge-finalizado' };
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -56,6 +59,7 @@
   const modalNew = document.getElementById('modal-new');
   const modalDetail = document.getElementById('modal-detail');
   const modalAccount = document.getElementById('modal-account');
+  const modalFinalizar = document.getElementById('modal-finalizar');
   const detailBody = document.getElementById('detail-body');
   const accountBody = document.getElementById('account-body');
 
@@ -85,6 +89,7 @@
   let categoriaValue = 'Automotivo';
   let tipoValue = 'Carro';
   let localValue = 'Na loja';
+  let lerPagamentoNovo = null;
 
   // ===== Utilidades =====
   function setStatusMsg(el, msg, kind) {
@@ -101,6 +106,70 @@
     const d = new Date(v);
     if (isNaN(d.getTime())) return String(v);
     return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ===== Forma de pagamento e NF-e =====
+  // O mesmo bloco aparece no cadastro, ao finalizar e na correção do admin.
+  function pagamentoHtml(id, v) {
+    v = v || {};
+    return `
+      <div class="field">
+        <label>Forma de pagamento</label>
+        <div class="chip-grid" id="${id}-forma">
+          ${FORMAS_PAGAMENTO.map((f) => `<button type="button" data-value="${f}" class="${f === v.formaPagamento ? 'active' : ''}">${f}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label>Nota fiscal (NF-e)</label>
+        <div class="segmented" id="${id}-nfe">
+          ${['Não', 'Sim'].map((o) => `<button type="button" data-value="${o}" class="${o === v.nfe ? 'active' : ''}">${o}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field" id="${id}-cnpj-wrap" ${v.nfe === 'Sim' ? '' : 'hidden'}>
+        <label for="${id}-cnpj">CNPJ (ou CPF) para a nota</label>
+        <input type="text" id="${id}-cnpj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" value="${escapeHtml(v.cnpjNfe || '')}">
+        <p class="hint">Se não tiver agora, pode deixar em branco e completar depois.</p>
+      </div>`;
+  }
+
+  function formatarDocumento(valor) {
+    const d = String(valor || '').replace(/\D/g, '');
+    if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    return String(valor || '').trim();
+  }
+
+  // Liga os botões do bloco e devolve uma função que lê os valores.
+  // Tocar de novo na opção marcada desmarca (fica "não informado").
+  function bindPagamento(id) {
+    const forma = document.getElementById(id + '-forma');
+    const nfe = document.getElementById(id + '-nfe');
+    const cnpjWrap = document.getElementById(id + '-cnpj-wrap');
+    const cnpj = document.getElementById(id + '-cnpj');
+    const ativo = (el) => { const b = el.querySelector('button.active'); return b ? b.dataset.value : ''; };
+    function toggle(container, onChange) {
+      container.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const marcar = !btn.classList.contains('active');
+        container.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        if (marcar) btn.classList.add('active');
+        if (onChange) onChange();
+      });
+    }
+    toggle(forma);
+    toggle(nfe, () => { cnpjWrap.hidden = ativo(nfe) !== 'Sim'; });
+    cnpj.addEventListener('blur', () => { cnpj.value = formatarDocumento(cnpj.value); });
+    return () => ({
+      formaPagamento: ativo(forma),
+      nfe: ativo(nfe),
+      cnpjNfe: ativo(nfe) === 'Sim' ? formatarDocumento(cnpj.value) : '',
+    });
+  }
+
+  function textoNfe(item) {
+    if (item.nfe === 'Sim') return 'Sim' + (item.cnpjNfe ? ' · ' + item.cnpjNfe : ' · CNPJ não informado');
+    return item.nfe || '';
   }
 
   // ===== Login com Google =====
@@ -333,7 +402,7 @@
       </div>
       ${item.descricao ? '<div class="desc">' + escapeHtml(item.descricao) + '</div>' : ''}
       <div class="bottom-row">
-        <span class="meta">${escapeHtml(formatDateTime(item.criadoEm))}</span>
+        <span class="meta">${escapeHtml(formatDateTime(item.criadoEm))}${item.formaPagamento ? ' · ' + escapeHtml(item.formaPagamento) : ''}${item.nfe === 'Sim' ? ' · NF-e' : ''}</span>
         <span class="valor">${valor ? money.format(valor) : ''}</span>
       </div>
     `;
@@ -356,6 +425,8 @@
     fTipoWrap.style.display = 'block';
     localValue = 'Na loja';
     setSegmented(fLocal, localValue);
+    document.getElementById('f-pag-area').innerHTML = pagamentoHtml('f-pag', {});
+    lerPagamentoNovo = bindPagamento('f-pag');
     [fCliente, fTelefone, fEndereco, fDescricao, fValor, fPrevisao].forEach((el) => { el.value = ''; });
     fFotos.value = '';
     fFotosLabel.textContent = 'Toque para adicionar fotos';
@@ -411,6 +482,7 @@
           categoria: categoriaValue,
           tipo: categoriaValue === 'Automotivo' ? tipoValue : '',
           local: LIVRO === 'comercial' ? localValue : '',
+          ...lerPagamentoNovo(),
           clienteNome: fCliente.value.trim(),
           clienteTelefone: fTelefone.value.trim(),
           endereco: fEndereco.value.trim(),
@@ -457,6 +529,8 @@
       <div class="detail-row"><div class="l">Descrição</div><div class="v">${escapeHtml(item.descricao) || '-'}</div></div>
       <div class="detail-row"><div class="l">Valor orçado</div><div class="v">${item.valorOrcado ? money.format(item.valorOrcado) : '-'}</div></div>
       ${item.valorFinal ? '<div class="detail-row"><div class="l">Valor final</div><div class="v">' + money.format(item.valorFinal) + '</div></div>' : ''}
+      <div class="detail-row"><div class="l">Forma de pagamento</div><div class="v">${escapeHtml(item.formaPagamento) || '-'}</div></div>
+      <div class="detail-row"><div class="l">NF-e</div><div class="v">${escapeHtml(textoNfe(item)) || '-'}</div></div>
       <div class="detail-row"><div class="l">Aberto em</div><div class="v">${escapeHtml(formatDateTime(item.criadoEm))}</div></div>
       ${item.previsao ? '<div class="detail-row"><div class="l">Previsão</div><div class="v">' + escapeHtml(formatDateTime(item.previsao)) + '</div></div>' : ''}
       ${item.dataFinalizacao ? '<div class="detail-row"><div class="l">Finalizado em</div><div class="v">' + escapeHtml(formatDateTime(item.dataFinalizacao)) + '</div></div>' : ''}
@@ -505,20 +579,27 @@
     }
   }
 
+  // Aceita "150", "150,50", "1.234,56" e "150.5".
+  function parseMoney(v) {
+    let t = String(v == null ? '' : v).replace(/[R$\s]/g, '');
+    if (!t) return NaN;
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    return Number(t);
+  }
+
   async function handleDetailAction(action, item) {
     const statusEl = document.getElementById('detail-status');
 
-    if (action === 'finalizar' || action === 'devedor' || action === 'reabrir') {
-      const novoStatus = action === 'finalizar' ? 'Finalizado' : action === 'devedor' ? 'Devedor' : 'Pendente';
-      let valorFinal;
-      if (novoStatus !== 'Pendente') {
-        const input = prompt('Valor final do serviço (R$) — deixe em branco para manter o orçado:', item.valorFinal || item.valorOrcado || '');
-        if (input === null) return;
-        if (input.trim() !== '') valorFinal = Number(input.replace(',', '.'));
-      }
+    if (action === 'finalizar' || action === 'devedor') {
+      openFinalizar(item, action === 'finalizar' ? 'Finalizado' : 'Devedor');
+      return;
+    }
+
+    if (action === 'reabrir') {
+      if (!confirm('Voltar este registro para pendente?')) return;
       setStatusMsg(statusEl, 'Atualizando...', 'info');
       try {
-        await api('setStatus', { id: item.id, status: novoStatus, data: { valorFinal } });
+        await api('setStatus', { id: item.id, status: 'Pendente', data: {} });
         setStatusMsg(statusEl, 'Atualizado!', 'ok');
         await loadItems();
         setTimeout(() => closeModal(modalDetail), 500);
@@ -529,6 +610,54 @@
     }
 
     if (action === 'editar') renderEditForm(item);
+  }
+
+  // Finalizar pede valor, forma de pagamento e NF-e. Para "finalizado" a
+  // forma de pagamento e a NF-e são obrigatórias (é o registro do dinheiro
+  // que entrou); para "devedor" são opcionais (o que foi combinado). O CNPJ
+  // nunca trava: dá para completar depois na correção.
+  function openFinalizar(item, novoStatus) {
+    const finalizando = novoStatus === 'Finalizado';
+    document.getElementById('fin-title').textContent = finalizando ? 'Finalizar' : 'Marcar como devedor';
+    const body = document.getElementById('fin-body');
+    const valorAtual = item.valorFinal || item.valorOrcado || '';
+    body.innerHTML = `
+      <div class="detail-row" style="margin-bottom:12px"><div class="l">Cliente</div><div class="v">${escapeHtml(item.clienteNome)}</div></div>
+      <div class="field">
+        <label for="fin-valor">${finalizando ? 'Valor recebido (R$)' : 'Valor devido (R$)'}</label>
+        <input type="text" id="fin-valor" inputmode="decimal" placeholder="0,00" value="${valorAtual ? String(valorAtual).replace('.', ',') : ''}">
+      </div>
+      ${pagamentoHtml('fin-pag', item)}
+      <div id="fin-status"></div>
+      <button class="btn" id="fin-ok">${finalizando ? 'Confirmar finalização' : 'Confirmar devedor'}</button>
+    `;
+    const lerPagamento = bindPagamento('fin-pag');
+    const statusEl = document.getElementById('fin-status');
+    const okBtn = document.getElementById('fin-ok');
+
+    okBtn.addEventListener('click', async () => {
+      const textoValor = document.getElementById('fin-valor').value.trim();
+      const valorFinal = textoValor ? parseMoney(textoValor) : undefined;
+      if (textoValor && !(valorFinal >= 0)) return setStatusMsg(statusEl, 'Valor inválido. Use, por exemplo, 150 ou 150,50.', 'err');
+      const pag = lerPagamento();
+      if (finalizando && !pag.formaPagamento) return setStatusMsg(statusEl, 'Escolha a forma de pagamento.', 'err');
+      if (finalizando && !pag.nfe) return setStatusMsg(statusEl, 'Informe se vai ter nota fiscal (NF-e): Sim ou Não.', 'err');
+
+      okBtn.disabled = true;
+      setStatusMsg(statusEl, 'Atualizando...', 'info');
+      try {
+        await api('setStatus', { id: item.id, status: novoStatus, data: Object.assign({ valorFinal }, pag) });
+        setStatusMsg(statusEl, 'Atualizado!', 'ok');
+        await loadItems();
+        setTimeout(() => { closeModal(modalFinalizar); closeModal(modalDetail); }, 500);
+      } catch (err) {
+        if (err.authFailed) { closeModal(modalFinalizar); closeModal(modalDetail); }
+        handleApiError(err, statusEl);
+      } finally {
+        okBtn.disabled = false;
+      }
+    });
+    modalFinalizar.classList.add('open');
   }
 
   function renderEditForm(item) {
@@ -550,10 +679,12 @@
           ${STATUS_LIST.map((s) => `<option value="${s}" ${s === item.status ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
       </div>
+      ${pagamentoHtml('e-pag', item)}
       <div class="field"><label>Observações</label><textarea id="e-obs" rows="2">${escapeHtml(item.observacoes)}</textarea></div>
       <button class="btn" id="e-save">Salvar correção</button>
       <div id="edit-status"></div>
     `;
+    const lerPagamentoEdit = bindPagamento('e-pag');
     document.getElementById('e-save').addEventListener('click', async () => {
       const editStatus = document.getElementById('edit-status');
       setStatusMsg(editStatus, 'Salvando...', 'info');
@@ -570,6 +701,7 @@
             status: document.getElementById('e-status').value,
             observacoes: document.getElementById('e-obs').value.trim(),
             local: LIVRO === 'comercial' ? document.getElementById('e-local').value : undefined,
+            ...lerPagamentoEdit(),
           },
         });
         setStatusMsg(editStatus, 'Corrigido!', 'ok');
@@ -694,7 +826,7 @@
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.closest('.modal-backdrop')));
   });
-  [modalNew, modalDetail, modalAccount].forEach((modal) => {
+  [modalNew, modalDetail, modalAccount, modalFinalizar].forEach((modal) => {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal(modal);
     });

@@ -167,8 +167,31 @@ mesmo login, aberto pelo endereço `/socorro/?livro=comercial`. Na Central
 **Para ativar:** cole o `Code.gs` novo no Apps Script e publique em
 **Implantar → Gerenciar implantações → editar (lápis) → Versão: Nova versão**.
 Assim a URL `/exec` continua a mesma. Para conferir, abra a URL com `?diag=1`:
-tem que mostrar `Versão implantada: 2026-12-05-1`.
+tem que mostrar `Versão implantada: 2026-12-06-1` (ou mais nova).
 
 Enquanto o Apps Script estiver na versão antiga, a tela de Serviços se recusa
 a entrar e avisa para atualizar. Isso é de propósito, para os serviços não
 caírem na aba dos socorros. O socorro continua funcionando normalmente.
+
+## Forma de pagamento e nota fiscal (NF-e)
+
+Socorros e serviços registram, com opções fechadas (sem texto livre):
+
+- **Forma de pagamento:** Pix, Dinheiro, Débito, Crédito 1x, Crédito 2x,
+  Crédito 3x ou Boleto. Coluna `Forma de pagamento`.
+- **NF-e:** Sim ou Não. Coluna `NF-e`. Com "Sim" aparece o campo do **CNPJ
+  (ou CPF)**, coluna `CNPJ NF-e`. O CNPJ nunca é obrigatório: dá para
+  completar depois pela correção do administrador.
+
+Onde aparece:
+- **Ao abrir** o atendimento/serviço: opcional (se o cliente já disse).
+- **Ao finalizar:** forma de pagamento e NF-e são **obrigatórias**. A
+  tela de finalizar também pede o valor recebido.
+- **Ao marcar como devedor:** opcionais (o que foi combinado).
+- **Correção (admin):** pode alterar tudo.
+
+O Apps Script recusa qualquer valor fora dessas listas. As três colunas
+são acrescentadas sozinhas no fim das abas `Socorros` e `Comercial`.
+
+Teste automático (planilha simulada + navegador): `node testes/socorro-e2e.js`
+(com `python3 -m http.server 8765` rodando na raiz do repositório).

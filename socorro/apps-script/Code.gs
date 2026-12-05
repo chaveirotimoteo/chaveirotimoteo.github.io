@@ -17,7 +17,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-05-1';
+var CODE_VERSION = '2026-12-06-1';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -55,7 +55,37 @@ var COLUMNS = [
   'Endereço', 'Descrição', 'Valor orçado', 'Valor final', 'Status',
   'Previsão de finalização', 'Data de finalização', 'Fotos', 'Observações',
   'Atualizado em', 'Atualizado por', 'Local',
+  'Forma de pagamento', 'NF-e', 'CNPJ NF-e',
 ];
+
+// Opções fechadas, iguais às do app: registro preciso, sem variações de
+// escrita ("cartao", "Crédito", "cred 2x"...) que atrapalham somar depois.
+var FORMAS_PAGAMENTO = ['Pix', 'Dinheiro', 'Débito', 'Crédito 1x', 'Crédito 2x', 'Crédito 3x', 'Boleto'];
+var NFE_OPCOES = ['Sim', 'Não'];
+
+function validarPagamento(data) {
+  if (data.formaPagamento && FORMAS_PAGAMENTO.indexOf(data.formaPagamento) < 0) {
+    throw new Error('Forma de pagamento inválida: ' + data.formaPagamento);
+  }
+  if (data.nfe && NFE_OPCOES.indexOf(data.nfe) < 0) {
+    throw new Error('Valor de NF-e inválido: ' + data.nfe);
+  }
+}
+
+// O Sheets transforma texto só com dígitos em número: telefone e CNPJ
+// perderiam o zero da frente ou virariam notação científica. CNPJ/CPF com
+// a quantidade certa de dígitos ganham a máscara; o resto vai como texto.
+function textoSeguro(v) {
+  var s = String(v == null ? '' : v).trim();
+  var d = s.replace(/\D/g, '');
+  if (d.length === 14 && /^[\d.\/\-\s]+$/.test(s)) {
+    return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  }
+  if (d.length === 11 && /^[\d.\-\s]+$/.test(s) && s.indexOf('-') === s.length - 3) {
+    return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  }
+  return /^\+?\d+$/.test(s) ? "'" + s : s;
+}
 
 var USER_COLUMNS = ['E-mail', 'Nome', 'Perfil', 'Ativo', 'Criado em'];
 
@@ -363,6 +393,9 @@ function rowToObject(header, row) {
     atualizadoEm: obj['Atualizado em'],
     atualizadoPor: obj['Atualizado por'],
     local: obj['Local'] || '',
+    formaPagamento: obj['Forma de pagamento'] || '',
+    nfe: obj['NF-e'] || '',
+    cnpjNfe: obj['CNPJ NF-e'] || '',
   };
 }
 
@@ -418,6 +451,7 @@ function findRowById(sheet, id) {
 }
 
 function createService(livro, data, user) {
+  validarPagamento(data);
   var sheet = getSheet(livro);
   var id = Utilities.getUuid();
   var now = new Date();
@@ -430,7 +464,7 @@ function createService(livro, data, user) {
     'Categoria': data.categoria || '',
     'Tipo': data.tipo || '',
     'Cliente': data.clienteNome || '',
-    'Telefone': data.clienteTelefone || '',
+    'Telefone': textoSeguro(data.clienteTelefone),
     'Endereço': data.endereco || '',
     'Descrição': data.descricao || '',
     'Valor orçado': data.valorOrcado || '',
@@ -441,6 +475,9 @@ function createService(livro, data, user) {
     'Atualizado em': now,
     'Atualizado por': user.nome || user.email,
     'Local': data.local || '',
+    'Forma de pagamento': data.formaPagamento || '',
+    'NF-e': data.nfe || '',
+    'CNPJ NF-e': data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '',
   };
   // Grava pelo nome da coluna, não pela posição: assim a linha sai certa
   // mesmo que alguém tenha reordenado as colunas da planilha.
@@ -451,6 +488,8 @@ function createService(livro, data, user) {
 }
 
 function setStatus(livro, id, status, data, user) {
+  if (['Pendente', 'Devedor', 'Finalizado'].indexOf(status) < 0) throw new Error('Status inválido.');
+  validarPagamento(data);
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
@@ -462,6 +501,13 @@ function setStatus(livro, id, status, data, user) {
     sheet.getRange(row, col('Data de finalização')).setValue(new Date());
     if (data.valorFinal !== undefined && data.valorFinal !== '' && data.valorFinal !== null) {
       sheet.getRange(row, col('Valor final')).setValue(data.valorFinal);
+    }
+    // Pagamento e nota são confirmados ao finalizar (ou ao marcar devedor,
+    // com a forma combinada). Só grava o que veio preenchido.
+    if (data.formaPagamento) sheet.getRange(row, col('Forma de pagamento')).setValue(data.formaPagamento);
+    if (data.nfe) {
+      sheet.getRange(row, col('NF-e')).setValue(data.nfe);
+      sheet.getRange(row, col('CNPJ NF-e')).setValue(data.nfe === 'Sim' ? textoSeguro(data.cnpjNfe) : '');
     }
   }
 
@@ -477,6 +523,9 @@ function setStatus(livro, id, status, data, user) {
 }
 
 function editService(livro, id, data, user) {
+  validarPagamento(data);
+  if (data.clienteTelefone !== undefined) data.clienteTelefone = textoSeguro(data.clienteTelefone);
+  if (data.cnpjNfe !== undefined) data.cnpjNfe = data.nfe === 'Não' ? '' : textoSeguro(data.cnpjNfe);
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
@@ -488,7 +537,7 @@ function editService(livro, id, data, user) {
     clienteNome: 'Cliente', clienteTelefone: 'Telefone', endereco: 'Endereço',
     descricao: 'Descrição', valorOrcado: 'Valor orçado', valorFinal: 'Valor final',
     status: 'Status', previsao: 'Previsão de finalização', observacoes: 'Observações',
-    local: 'Local',
+    local: 'Local', formaPagamento: 'Forma de pagamento', nfe: 'NF-e', cnpjNfe: 'CNPJ NF-e',
   };
   Object.keys(map).forEach(function (key) {
     if (data[key] !== undefined) sheet.getRange(row, col(map[key])).setValue(data[key]);

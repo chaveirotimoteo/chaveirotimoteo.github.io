@@ -12,6 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="../shared/futuro.css?v=1">
+<link rel="stylesheet" href="assets/central.css?v=1">
 </head>
 <body>
 
@@ -20,9 +22,9 @@
     <button class="back-btn" id="back-btn" aria-label="Voltar para o início" hidden>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
-    <div class="mark"><img src="assets/logo.svg" alt="Chaveiro Timóteo" width="28" height="28"></div>
+    <img class="brand-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo"><span class="brand-sep"></span>
     <div class="brand-text">
-      <h1>Chaveiro Timóteo</h1>
+      <h1 id="screen-title">Central</h1>
       <p class="tagline" id="tagline">Central da equipe</p>
     </div>
   </div>
@@ -32,10 +34,18 @@
 
   <!-- ===== Início ===== -->
   <section class="screen" id="screen-home">
-    <img class="home-logo" src="assets/logo-pdf.png?v=2" alt="Chaveiro Timóteo — desde 2004">
-    <p class="hello" id="hello"></p>
+    <div class="hero">
+      <div class="hero-ring"></div>
+      <img class="hero-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo — desde 2004">
+      <div class="hero-hud">
+        <span class="hud-clock" id="clock">--:--</span>
+        <span class="hud-sep"></span>
+        <span class="hello" id="hello"></span>
+      </div>
+    </div>
     <div class="tiles">
       <a class="tile tile-hero" href="#orcamento">
+        <span class="tile-num">01</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>
         </span>
@@ -46,6 +56,7 @@
       </a>
 
       <a class="tile" href="../tabelachaveirotimoteo/">
+        <span class="tile-num">02</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 6.5c0-2-2.2-3-5-3s-5 1.2-5 3.5 2.5 3 5 3.5 5 1.4 5 3.7-2.2 3.6-5 3.6-5-1-5-3"/></svg>
         </span>
@@ -56,6 +67,7 @@
       </a>
 
       <a class="tile" href="../socorro/?livro=comercial">
+        <span class="tile-num">03</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>
         </span>
@@ -66,6 +78,7 @@
       </a>
 
       <a class="tile" href="../socorro/">
+        <span class="tile-num">04</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
         </span>
@@ -76,6 +89,7 @@
       </a>
 
       <a class="tile" href="../moto/">
+        <span class="tile-num">05</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5"/><path d="M14 9l-1-3h3"/><path d="M9 9 7.5 6H5"/></svg>
         </span>
@@ -86,6 +100,7 @@
       </a>
 
       <a class="tile" href="#orcamentos">
+        <span class="tile-num">06</span>
         <span class="tile-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         </span>
@@ -143,8 +158,20 @@
         </div>
       </div>
       <div class="field">
-        <label for="o-pagamento">Forma de pagamento</label>
-        <input type="text" id="o-pagamento" autocomplete="off">
+        <label>Formas de pagamento aceitas <span class="label-hint">(toque para marcar)</span></label>
+        <div class="chip-grid multi" id="o-pagamento"></div>
+      </div>
+      <div class="field">
+        <label>Nota fiscal (NF-e)</label>
+        <div class="segmented" id="o-nfe">
+          <button type="button" data-value="Não">Não</button>
+          <button type="button" data-value="Sim">Sim</button>
+        </div>
+      </div>
+      <div class="field" id="o-cnpj-wrap" hidden>
+        <label for="o-cnpj">CNPJ (ou CPF) do cliente para a nota</label>
+        <input type="text" id="o-cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off">
+        <p class="hint">Opcional: pode gerar o orçamento sem o CNPJ.</p>
       </div>
       <div class="field">
         <label for="o-prazo">Prazo de execução</label>

@@ -234,3 +234,11 @@ main{padding:8px 16px 96px;max-width:720px;margin:0 auto;}
 }
 .home-link:active{border-color:var(--primary);}
 .field[hidden]{display:none;}
+
+/* Opções de forma de pagamento: grade de botões, uma escolha. */
+.chip-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.chip-grid button{
+  padding:10px 6px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);font-size:.88rem;font-weight:600;cursor:pointer;
+}
+.chip-grid button.active{background:var(--primary);color:var(--primary-contrast);border-color:transparent;}

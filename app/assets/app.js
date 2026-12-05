@@ -20,6 +20,9 @@
   var KEY_EMPRESA = 'empresa';
   var MAX_HIST = 300;
 
+  // Mesmas opções do registro de serviços/socorros (socorro/assets/app.js).
+  var FORMAS_PAGAMENTO = ['Pix', 'Dinheiro', 'Débito', 'Crédito 1x', 'Crédito 2x', 'Crédito 3x', 'Boleto'];
+
   var money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var $ = function (id) { return document.getElementById(id); };
 
@@ -101,6 +104,28 @@
     return raw || '';
   }
 
+  function formatarDocumento(valor) {
+    var d = String(valor || '').replace(/\D/g, '');
+    if (d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    if (d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    return String(valor || '').trim();
+  }
+
+  // Orçamentos antigos têm o pagamento como texto; os novos, como lista.
+  function textoPagamento(p) {
+    if (Array.isArray(p)) {
+      if (p.length <= 1) return p.join('');
+      return p.slice(0, -1).join(', ') + ' ou ' + p[p.length - 1];
+    }
+    return p || '';
+  }
+
+  function textoNfe(o) {
+    if (o.nfe === 'Sim') return 'Com nota fiscal (NF-e)' + (o.cnpj ? ' — CNPJ/CPF ' + o.cnpj : '');
+    if (o.nfe === 'Não') return 'Sem nota fiscal';
+    return '';
+  }
+
   function slug(str) {
     return normalize(str).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'cliente';
   }
@@ -115,10 +140,10 @@
 
   // ===== Navegação entre telas =====
   var SCREENS = {
-    '': { el: 'screen-home', tagline: 'Central da equipe' },
-    orcamento: { el: 'screen-orcamento', tagline: 'Novo orçamento' },
-    orcamentos: { el: 'screen-orcamentos', tagline: 'Orçamentos enviados' },
-    empresa: { el: 'screen-empresa', tagline: 'Dados da empresa' },
+    '': { el: 'screen-home', titulo: 'Central', tagline: 'Central da equipe' },
+    orcamento: { el: 'screen-orcamento', titulo: 'Orçamento', tagline: 'Novo orçamento' },
+    orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
+    empresa: { el: 'screen-empresa', titulo: 'Empresa', tagline: 'Dados no PDF' },
   };
   var veioDoInicio = false;
   var rotaAtual = null;
@@ -134,6 +159,8 @@
       $(SCREENS[k].el).hidden = k !== name;
     });
     $('tagline').textContent = SCREENS[name].tagline;
+    $('screen-title').textContent = SCREENS[name].titulo;
+    document.body.classList.toggle('is-home', name === '');
     $('back-btn').hidden = name === '';
     document.querySelectorAll('.modal-backdrop.open').forEach(closeModal);
     window.scrollTo(0, 0);
@@ -155,10 +182,16 @@
     var saudacao = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
     var dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     $('hello').textContent = saudacao + ' · ' + dia;
+    atualizarRelogio();
 
     var n = loadJson(KEY_HIST, []).length;
     $('tile-orc-count').textContent = n ? n + ' neste aparelho' : 'Histórico deste aparelho';
   }
+
+  function atualizarRelogio() {
+    $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+  setInterval(function () { if (rotaAtual === '') atualizarRelogio(); }, 15000);
 
   $('go-empresa').addEventListener('click', function () { location.hash = 'empresa'; });
 
@@ -172,14 +205,18 @@
       itens: [],
       desconto: 0,
       validadeDias: Number(emp.validadeDias) || 7,
-      pagamento: emp.pagamento || '',
+      pagamento: [],   // formas aceitas (várias)
+      nfe: '',         // 'Sim' | 'Não' | '' (não informado)
+      cnpj: '',
       prazo: '',
       obs: '',
     };
   }
 
   function openOrcamento() {
-    orc = loadJson(KEY_DRAFT, null) || novoRascunho();
+    orc = Object.assign(novoRascunho(), loadJson(KEY_DRAFT, null) || {});
+    // Rascunhos antigos guardavam o pagamento como texto livre.
+    if (!Array.isArray(orc.pagamento)) orc.pagamento = [];
     fillForm();
   }
 
@@ -190,7 +227,9 @@
     $('o-ref').value = orc.referencia;
     $('o-desconto').value = moneyInput(orc.desconto);
     $('o-validade').value = orc.validadeDias;
-    $('o-pagamento').value = orc.pagamento;
+    renderPagamento();
+    marcarNfe();
+    $('o-cnpj').value = orc.cnpj || '';
     $('o-prazo').value = orc.prazo;
     $('o-obs').value = orc.obs;
     setStatus($('o-status'), '', '');
@@ -203,7 +242,7 @@
 
   var CAMPOS = {
     'o-nome': 'nome', 'o-whats': 'whats', 'o-endereco': 'endereco', 'o-ref': 'referencia',
-    'o-pagamento': 'pagamento', 'o-prazo': 'prazo', 'o-obs': 'obs',
+    'o-prazo': 'prazo', 'o-obs': 'obs', 'o-cnpj': 'cnpj',
   };
   Object.keys(CAMPOS).forEach(function (id) {
     $(id).addEventListener('input', function () {
@@ -211,6 +250,43 @@
       salvarRascunho();
     });
   });
+  function renderPagamento() {
+    $('o-pagamento').innerHTML = FORMAS_PAGAMENTO.map(function (f) {
+      return '<button type="button" data-value="' + f + '" class="' + (orc.pagamento.indexOf(f) >= 0 ? 'active' : '') + '">' + f + '</button>';
+    }).join('');
+  }
+  $('o-pagamento').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    var f = btn.dataset.value;
+    var i = orc.pagamento.indexOf(f);
+    if (i >= 0) orc.pagamento.splice(i, 1);
+    else orc.pagamento.push(f);
+    // Mantém a ordem da lista, não a ordem dos toques.
+    orc.pagamento.sort(function (a, b) { return FORMAS_PAGAMENTO.indexOf(a) - FORMAS_PAGAMENTO.indexOf(b); });
+    btn.classList.toggle('active', i < 0);
+    salvarRascunho();
+  });
+
+  function marcarNfe() {
+    Array.prototype.forEach.call($('o-nfe').children, function (b) {
+      b.classList.toggle('active', b.dataset.value === orc.nfe);
+    });
+    $('o-cnpj-wrap').hidden = orc.nfe !== 'Sim';
+  }
+  $('o-nfe').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    orc.nfe = orc.nfe === btn.dataset.value ? '' : btn.dataset.value;
+    marcarNfe();
+    salvarRascunho();
+  });
+  $('o-cnpj').addEventListener('blur', function () {
+    $('o-cnpj').value = formatarDocumento($('o-cnpj').value);
+    orc.cnpj = $('o-cnpj').value;
+    salvarRascunho();
+  });
+
   $('o-desconto').addEventListener('input', function () {
     orc.desconto = parseMoney($('o-desconto').value);
     atualizarTotal();
@@ -469,6 +545,8 @@
     linhas.push('');
     linhas.push('*Total: ' + money.format(o.total) + '*');
     linhas.push('Válido até ' + formatDate(addDays(o.criadoEm, Number(o.validadeDias) || 7)) + '.');
+    if (textoPagamento(o.pagamento)) linhas.push('Pagamento: ' + textoPagamento(o.pagamento) + '.');
+    if (textoNfe(o)) linhas.push(textoNfe(o) + '.');
     linhas.push('');
     linhas.push('O orçamento completo vai em PDF logo abaixo. Qualquer dúvida, é só chamar!');
     return linhas.join('\n');
@@ -538,7 +616,7 @@
   }
 
   // O logo vai para o PDF como JPEG sobre fundo preto, igual à faixa do
-  // cabeçalho. O oficial é assets/logo-pdf.png (já traz o nome da empresa);
+  // cabeçalho. O oficial é ../shared/logo.png (já traz o nome da empresa);
   // se faltar, usa a chave do logo.svg e escreve o nome ao lado.
   function carregarLogo() {
     if (logoCache) return Promise.resolve(logoCache);
@@ -556,7 +634,7 @@
       logoCache = { data: binaryFromDataUrl(c.toDataURL('image/jpeg', 0.92)), w: w, h: h, completo: completo };
       return logoCache;
     }
-    return carregarImagem('assets/logo-pdf.png?v=2').then(function (img) { return desenhar(img, true); }).catch(function () {
+    return carregarImagem('../shared/logo.png?v=1').then(function (img) { return desenhar(img, true); }).catch(function () {
       return fetch('assets/logo.svg').then(function (r) { return r.text(); }).then(function (svg) {
         // Tamanho explícito: sem ele alguns navegadores desenham o SVG pequeno.
         svg = svg.replace('<svg ', '<svg width="360" height="360" ');
@@ -718,7 +796,8 @@
     // --- Condições ---
     var cond = [];
     cond.push(['Validade', 'Até ' + formatDate(validade) + ' (' + (Number(o.validadeDias) || 7) + ' dias)']);
-    if (o.pagamento) cond.push(['Pagamento', o.pagamento]);
+    if (textoPagamento(o.pagamento)) cond.push(['Pagamento', textoPagamento(o.pagamento)]);
+    if (textoNfe(o)) cond.push(['Nota fiscal', textoNfe(o)]);
     if (o.prazo) cond.push(['Prazo de execução', o.prazo]);
     if (emp.pix) cond.push(['Chave Pix', emp.pix]);
     var condW = R - M - 120;
@@ -818,10 +897,12 @@
     });
     $('h-duplicar').addEventListener('click', function () {
       var base = novoRascunho();
-      ['nome', 'whats', 'endereco', 'referencia', 'itens', 'desconto', 'pagamento', 'prazo', 'obs'].forEach(function (k) {
+      ['nome', 'whats', 'endereco', 'referencia', 'itens', 'desconto', 'pagamento', 'nfe', 'cnpj', 'prazo', 'obs'].forEach(function (k) {
         base[k] = JSON.parse(JSON.stringify(o[k] == null ? base[k] : o[k]));
       });
-      if (loadJson(KEY_DRAFT, null) && !confirm('Isto substitui o orçamento que está em edição. Continuar?')) return;
+      var emEdicao = loadJson(KEY_DRAFT, null);
+      var temConteudo = emEdicao && (String(emEdicao.nome || '').trim() || (emEdicao.itens || []).length);
+      if (temConteudo && !confirm('Isto substitui o orçamento que está em edição. Continuar?')) return;
       saveJson(KEY_DRAFT, base);
       closeModal($('modal-enviar'));
       location.hash = 'orcamento';
@@ -845,7 +926,6 @@
     ['cnpj', 'CNPJ', 'text'],
     ['instagram', 'Instagram', 'text'],
     ['pix', 'Chave Pix (opcional)', 'text'],
-    ['pagamento', 'Forma de pagamento padrão', 'text'],
     ['validadeDias', 'Validade padrão (dias)', 'number'],
     ['rodape', 'Texto do rodapé', 'textarea'],
   ];

@@ -12,13 +12,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="../shared/futuro.css?v=1">
 </head>
 <body>
 
 <!-- ===== Tela de login ===== -->
 <section id="login-screen" class="login-screen">
   <div class="login-card">
-    <div class="login-mark"><img src="assets/logo.svg" alt="" width="40" height="40"></div>
+    <img class="login-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo">
     <h1 id="login-title">Controle de Socorro</h1>
     <p class="login-sub">Chaveiro Timóteo</p>
     <p class="login-hint">Acesso restrito à equipe. Entre com a conta Google cadastrada pelo administrador.</p>
@@ -34,10 +35,10 @@
       <a class="home-link" href="../app/" aria-label="Voltar para a Central" title="Central">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
       </a>
-      <div class="mark"><img src="assets/logo.svg" alt="Chaveiro Timóteo" width="24" height="24"></div>
+      <img class="brand-logo" src="../shared/logo.png?v=1" alt="Chaveiro Timóteo"><span class="brand-sep"></span>
       <div class="brand-text">
-        <h1>Chaveiro Timóteo</h1>
-        <p class="tagline" id="tagline">Controle de socorro</p>
+        <h1 id="app-title">Socorros</h1>
+        <p class="tagline" id="tagline">Fora do horário comercial</p>
       </div>
       <button class="user-chip" id="user-chip" title="Sua conta"></button>
     </div>
@@ -101,6 +102,8 @@
         <label for="f-valor">Valor orçado (R$)</label>
         <input type="number" id="f-valor" inputmode="decimal" placeholder="0,00" step="0.01" min="0">
       </div>
+      <!-- Forma de pagamento e NF-e: montados pelo app.js (mesmo bloco usado ao finalizar). -->
+      <div id="f-pag-area"></div>
       <div class="field">
         <label for="f-previsao">Previsão de finalização</label>
         <input type="datetime-local" id="f-previsao">
@@ -120,10 +123,21 @@
 <div class="modal-backdrop" id="modal-detail">
   <div class="modal">
     <div class="modal-head">
-      <h2>Atendimento</h2>
+      <h2 id="detail-title">Atendimento</h2>
       <button class="icon-btn" data-close>&times;</button>
     </div>
     <div class="modal-body" id="detail-body"></div>
+  </div>
+</div>
+
+<!-- ===== Modal: finalizar / marcar devedor ===== -->
+<div class="modal-backdrop" id="modal-finalizar">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="fin-title">Finalizar</h2>
+      <button class="icon-btn" data-close>&times;</button>
+    </div>
+    <div class="modal-body" id="fin-body"></div>
   </div>
 </div>
 

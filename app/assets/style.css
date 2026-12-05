@@ -224,5 +224,11 @@ textarea{resize:vertical;}
   font-size:.75rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px;
 }
 .step-t{font-size:.84rem;color:var(--muted);line-height:1.4;}
-.home-logo{display:block;width:62%;max-width:260px;margin:2px auto 6px;}
-.hello{text-align:center;}
+.label-hint{opacity:.7;font-size:.72rem;}
+.segmented{display:flex;gap:8px;}
+.segmented button,.chip-grid button{
+  flex:1 1 0;padding:10px 6px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);font-size:.9rem;font-weight:600;cursor:pointer;font-family:inherit;
+}
+.segmented button.active,.chip-grid button.active{background:var(--primary);color:var(--primary-contrast);border-color:transparent;}
+.chip-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}

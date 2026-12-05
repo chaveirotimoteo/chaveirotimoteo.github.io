@@ -1,10 +1,14 @@
 /**
  * Chaveiro Timóteo — canivete 3D (chave canivete do Gol G5, 3 botões).
  *
- * Modelo feito em código (three.js), com materiais realistas: plástico
- * preto brilhante, teclado de borracha, cromados e a lâmina HU66 com a
- * trilha "laser". Na animação o canivete gira, o botão é apertado, a lâmina
- * abre com o tranco da mola, dá uma volta completa e fecha.
+ * Modelo feito em código (three.js). O corpo é uma peça arredondada de
+ * verdade (frente e verso abaulados, laterais redondas, canal da lâmina na
+ * lateral esquerda), plástico preto brilhante, teclado de borracha com três
+ * botões separados, botão e argola cromados e a lâmina HU66 com a trilha
+ * "laser". Sem marca de fabricante.
+ *
+ * Animação (12 s, repete): a lâmina abre → gira uma volta → fecha →
+ * aperta o botão de travar e a luz do alarme pisca → gira outra volta.
  *
  * ESTE é o arquivo-fonte. O site usa a versão compactada ../canivete3d.js
  * (este arquivo + só as partes do three.js que ele usa). Depois de alterar,
@@ -19,80 +23,127 @@
  * Medidas em milímetros, como a chave de verdade.
  */
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Shape, Path, ExtrudeGeometry,
-  CylinderGeometry, SphereGeometry, BoxGeometry, PlaneGeometry, CanvasTexture,
-  MeshPhysicalMaterial, MeshStandardMaterial, MeshBasicMaterial, DirectionalLight,
-  PMREMGenerator, ACESFilmicToneMapping, SRGBColorSpace, RepeatWrapping, Color,
+  WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Shape, ExtrudeGeometry, BufferGeometry,
+  Float32BufferAttribute, CylinderGeometry, SphereGeometry, PlaneGeometry, TubeGeometry,
+  CatmullRomCurve3, Vector3, CanvasTexture, MeshPhysicalMaterial, MeshStandardMaterial,
+  MeshBasicMaterial, SpriteMaterial, Sprite, DirectionalLight, PointLight, PMREMGenerator,
+  ACESFilmicToneMapping, SRGBColorSpace, RepeatWrapping, Color, AdditiveBlending,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------- medidas (mm) ----------
 const W = 31;          // largura do corpo
 const H = 72;          // altura do corpo (sem a argola)
-const T = 12.5;        // espessura
-const BEV = 2.4;       // arredondamento das bordas
 const TOPO = H / 2, BASE = -H / 2;
+const R_BORDA = 4;     // raio do arredondado da lateral
+const MEIA_ESP = 5.4;  // meia espessura na borda
+const ABAULADO = 1.15; // quanto a frente/verso sobem no meio
 const LAMINA_COMP = 56, LAMINA_LARG = 8.2, LAMINA_ESP = 2.6;
-const RASGO = LAMINA_ESP + 0.5;          // canal na lateral esquerda onde a lâmina dorme
-const RASGO_FIM = TOPO - 4.5 - LAMINA_COMP - 1.5;
-const LABIO = (T - LAMINA_LARG - 0.6) / 2; // paredes da frente e de trás do canal
-const PIVO = { x: -W / 2 + RASGO / 2 + 0.1, y: TOPO - 4.5 };
+const RASGO = LAMINA_ESP + 0.5;     // fundura do canal da lâmina
+const RASGO_MEIA = LAMINA_LARG / 2 + 0.35; // meia largura do canal
+const PIVO = { x: -W / 2 + LAMINA_ESP / 2 + 0.15, y: TOPO - 4.5 };
+const RASGO_FIM = PIVO.y - LAMINA_COMP - 1;
+
+// Altura da frente em cada ponto (o verso é o espelho): abaulada no meio.
+function frente(x, y) {
+  const u = x / (W / 2 + 4), v = y / (H / 2 + 6);
+  return MEIA_ESP + ABAULADO * Math.max(0, 1 - u * u - v * v);
+}
 
 // ---------- utilidades ----------
-function retArredondado(x0, y0, x1, y1, r) {
-  const s = new Shape();
-  s.moveTo(x0 + r, y0);
-  s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r);
-  s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
-  s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r);
-  s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
-  return s;
-}
-
-function extrudar(shape, prof, bev, seg = 5, curva = 18) {
-  const g = new ExtrudeGeometry(shape, {
-    depth: Math.max(0.01, prof - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev,
-    bevelSegments: seg, curveSegments: curva,
-  });
-  g.translate(0, 0, -(prof - 2 * bev) / 2);
-  return g;
-}
-
-// Ajusta a textura às coordenadas da face (UV da tampa = x,y em mm).
-function encaixarTextura(tex, x0, y0, x1, y1) {
-  tex.wrapS = tex.wrapT = RepeatWrapping;
-  tex.repeat.set(1 / (x1 - x0), 1 / (y1 - y0));
-  tex.offset.set(-x0 / (x1 - x0), -y0 / (y1 - y0));
-  return tex;
-}
-
 function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   return [c, c.getContext('2d')];
 }
 
+// Retângulo com um raio para cada canto (sentido anti-horário).
+function retCantos(x0, y0, x1, y1, rbe, rbd, rcd, rce) {
+  const s = new Shape();
+  s.moveTo(x0 + rbe, y0);
+  s.lineTo(x1 - rbd, y0); s.quadraticCurveTo(x1, y0, x1, y0 + rbd);
+  s.lineTo(x1, y1 - rcd); s.quadraticCurveTo(x1, y1, x1 - rcd, y1);
+  s.lineTo(x0 + rce, y1); s.quadraticCurveTo(x0, y1, x0, y1 - rce);
+  s.lineTo(x0, y0 + rbe); s.quadraticCurveTo(x0, y0, x0 + rbe, y0);
+  return s;
+}
+
+// Pontos igualmente espaçados no contorno, com a normal para fora.
+function amostrar(shape, n) {
+  const pts = shape.getSpacedPoints(n);
+  pts.pop();
+  let area = 0;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a.x * b.y - b.x * a.y; }
+  const sinal = area > 0 ? 1 : -1;
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    let tx = b.x - a.x, ty = b.y - a.y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    return { x: p.x, y: p.y, nx: ty * sinal, ny: -tx * sinal };
+  });
+}
+
+// Malha "costurada": colunas em volta do contorno × linhas de trás para a frente.
+function costurar(nc, nl, ponto, uv) {
+  const pos = new Float32Array(nc * nl * 3), uvs = uv ? new Float32Array(nc * nl * 2) : null;
+  for (let k = 0; k < nl; k++) for (let i = 0; i < nc; i++) {
+    const p = ponto(i, k), o = (k * nc + i);
+    pos[o * 3] = p[0]; pos[o * 3 + 1] = p[1]; pos[o * 3 + 2] = p[2];
+    if (uvs) { const t = uv(p[0], p[1]); uvs[o * 2] = t[0]; uvs[o * 2 + 1] = t[1]; }
+  }
+  const idx = [];
+  for (let k = 0; k < nl - 1; k++) for (let i = 0; i < nc; i++) {
+    const a = k * nc + i, b = k * nc + (i + 1) % nc, c = a + nc, d = b + nc;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  if (uvs) g.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Almofada sobre a frente da chave (botões de borracha, moldura).
+function almofada(shape, altura, raio, uv, n = 110) {
+  const pts = amostrar(shape, n);
+  let cx = 0, cy = 0; pts.forEach((p) => { cx += p.x; cy += p.y; }); cx /= n; cy /= n;
+  const linhas = [];
+  linhas.push({ tipo: 'borda', ins: 0, dz: -0.6 });
+  for (let j = 0; j <= 8; j++) {
+    const f = (j / 8) * Math.PI / 2;
+    linhas.push({ tipo: 'borda', ins: raio * (1 - Math.cos(f)), dz: altura - raio + raio * Math.sin(f) });
+  }
+  for (let j = 1; j <= 10; j++) linhas.push({ tipo: 'topo', s: 1 - j / 10.3 });
+  return costurar(n, linhas.length, (i, k) => {
+    const p = pts[i], L = linhas[k];
+    if (L.tipo === 'borda') {
+      const x = p.x - p.nx * L.ins, y = p.y - p.ny * L.ins;
+      return [x, y, frente(x, y) + L.dz];
+    }
+    const qx = p.x - p.nx * raio, qy = p.y - p.ny * raio;
+    const x = cx + (qx - cx) * L.s, y = cy + (qy - cy) * L.s;
+    return [x, y, frente(x, y) + altura];
+  }, uv);
+}
+
 // ---------- texturas desenhadas ----------
-// Teclado de borracha: travar (cima), porta-malas (meio), destravar (baixo).
-function texturaTeclado(pw, ph) {
+// Teclado: travar (cima), porta-malas (meio), destravar (baixo).
+// Posições em mm a partir do topo do teclado, como na foto.
+function texturaTeclado(pw, ph, centros) {
   const esc = 24;
   const [c, g] = canvas(Math.round(pw * esc), Math.round(ph * esc));
   const w = c.width, h = c.height;
   const grad = g.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, '#202024'); grad.addColorStop(1, '#0f0f11');
+  grad.addColorStop(0, '#26262a'); grad.addColorStop(1, '#111113');
   g.fillStyle = grad; g.fillRect(0, 0, w, h);
-  // granulado fosco da borracha
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.035) + ')';
+  for (let i = 0; i < 12000; i++) {
+    g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.03) + ')';
     g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
   }
-  g.strokeStyle = '#f2f2f2'; g.lineWidth = 0.55 * esc; g.lineCap = 'round'; g.lineJoin = 'round';
-  const cx = w / 2;
-  // As posições seguem a foto (de cima para baixo, em mm a partir do topo do teclado).
-  const y = (mm) => mm * esc;
-  // cadeado fechado
+  g.strokeStyle = '#f4f4f4'; g.lineWidth = 0.5 * esc; g.lineCap = 'round'; g.lineJoin = 'round';
+  const cx = w / 2 - 0.3 * esc;
   function cadeado(cy, aberto) {
-    const bw = 5.2 * esc, bh = 4.4 * esc, r = 1.1 * esc;
+    const bw = 5 * esc, bh = 4.3 * esc, r = 1.1 * esc;
     const x0 = cx - bw / 2, y0 = cy - bh / 2 + 1.4 * esc;
     g.beginPath();
     g.moveTo(x0 + r, y0); g.lineTo(x0 + bw - r, y0); g.quadraticCurveTo(x0 + bw, y0, x0 + bw, y0 + r);
@@ -100,49 +151,55 @@ function texturaTeclado(pw, ph) {
     g.lineTo(x0 + r, y0 + bh); g.quadraticCurveTo(x0, y0 + bh, x0, y0 + bh - r);
     g.lineTo(x0, y0 + r); g.quadraticCurveTo(x0, y0, x0 + r, y0); g.stroke();
     g.beginPath();
-    const ar = 1.7 * esc;
-    if (aberto) { g.moveTo(cx - ar, y0); g.lineTo(cx - ar, y0 - 1.6 * esc); g.arc(cx, y0 - 1.6 * esc, ar, Math.PI, 0.05 * Math.PI, false); }
-    else { g.moveTo(cx - ar, y0); g.lineTo(cx - ar, y0 - 1.6 * esc); g.arc(cx, y0 - 1.6 * esc, ar, Math.PI, 0, false); g.lineTo(cx + ar, y0); }
+    const ar = 1.6 * esc;
+    if (aberto) { g.moveTo(cx - ar, y0); g.lineTo(cx - ar, y0 - 1.7 * esc); g.arc(cx, y0 - 1.7 * esc, ar, Math.PI, 0.05 * Math.PI, false); }
+    else { g.moveTo(cx - ar, y0); g.lineTo(cx - ar, y0 - 1.5 * esc); g.arc(cx, y0 - 1.5 * esc, ar, Math.PI, 0, false); g.lineTo(cx + ar, y0); }
     g.stroke();
-    g.beginPath(); g.moveTo(cx, y0 + 1.5 * esc); g.lineTo(cx, y0 + 2.8 * esc); g.stroke();
+    g.beginPath(); g.moveTo(cx - 0.6 * esc, y0 + 1.4 * esc); g.lineTo(cx - 0.6 * esc, y0 + 2.8 * esc); g.stroke();
   }
-  // carro com o porta-malas aberto
   function carro(cy) {
     const s = esc;
     g.beginPath();
-    g.moveTo(cx - 4.2 * s, cy + 1.2 * s);
-    g.lineTo(cx - 4.4 * s, cy + 0.1 * s);
-    g.quadraticCurveTo(cx - 4.2 * s, cy - 0.6 * s, cx - 3.2 * s, cy - 0.7 * s);
-    g.lineTo(cx - 1.9 * s, cy - 2.0 * s); g.lineTo(cx + 1.2 * s, cy - 2.0 * s); g.lineTo(cx + 2.4 * s, cy - 0.6 * s);
-    g.lineTo(cx + 4.2 * s, cy - 0.4 * s);
-    g.lineTo(cx + 4.4 * s, cy + 1.2 * s);
-    g.lineTo(cx + 3.3 * s, cy + 1.2 * s);
-    g.moveTo(cx + 1.5 * s, cy + 1.2 * s); g.lineTo(cx - 1.9 * s, cy + 1.2 * s);
-    g.moveTo(cx - 3.6 * s, cy + 1.2 * s); g.lineTo(cx - 4.2 * s, cy + 1.2 * s);
+    g.moveTo(cx - 3.3 * s, cy + 1.3 * s);
+    g.lineTo(cx - 4.3 * s, cy + 1.3 * s);
+    g.quadraticCurveTo(cx - 4.6 * s, cy + 0.2 * s, cx - 3.6 * s, cy - 0.3 * s);
+    g.lineTo(cx - 2.2 * s, cy - 0.6 * s);
+    g.quadraticCurveTo(cx - 1 * s, cy - 2.1 * s, cx + 0.6 * s, cy - 2.1 * s);
+    g.lineTo(cx + 2.2 * s, cy - 0.5 * s);
+    g.lineTo(cx + 4.1 * s, cy - 0.4 * s);
+    g.quadraticCurveTo(cx + 4.6 * s, cy + 0.4 * s, cx + 4.3 * s, cy + 1.3 * s);
+    g.lineTo(cx + 3.4 * s, cy + 1.3 * s);
+    g.moveTo(cx + 1.4 * s, cy + 1.3 * s); g.lineTo(cx - 1.3 * s, cy + 1.3 * s);
     g.stroke();
-    g.beginPath(); g.arc(cx - 2.75 * s, cy + 1.3 * s, 0.85 * s, Math.PI, 0); g.stroke();
-    g.beginPath(); g.arc(cx + 2.4 * s, cy + 1.3 * s, 0.85 * s, Math.PI, 0); g.stroke();
-    // tampa levantada
-    g.beginPath(); g.moveTo(cx + 3.6 * s, cy - 0.5 * s); g.quadraticCurveTo(cx + 4.4 * s, cy - 1.8 * s, cx + 4.6 * s, cy - 2.6 * s); g.stroke();
+    g.beginPath(); g.arc(cx - 2.3 * s, cy + 1.4 * s, 0.95 * s, Math.PI, 0); g.stroke();
+    g.beginPath(); g.arc(cx + 2.4 * s, cy + 1.4 * s, 0.95 * s, Math.PI, 0); g.stroke();
+    // tampa do porta-malas aberta
+    g.beginPath(); g.moveTo(cx + 3.9 * s, cy - 0.6 * s); g.quadraticCurveTo(cx + 4.3 * s, cy - 1.9 * s, cx + 4.9 * s, cy - 2.6 * s); g.stroke();
   }
-  cadeado(y(7.5), false);
-  carro(y(24));
-  cadeado(y(39.5), true);
-  // frisos entre os botões (relevo)
-  [15.5, 31.5].forEach((mm) => {
-    const yy = y(mm);
-    g.fillStyle = '#060607'; g.fillRect(w * 0.18, yy - 0.9 * esc, w * 0.64, 1.8 * esc);
-    g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(w * 0.18, yy - 0.9 * esc, w * 0.64, 0.35 * esc);
-  });
+  cadeado(centros[0] * esc, false);
+  carro(centros[1] * esc);
+  cadeado(centros[2] * esc, true);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
-  t.anisotropy = 4;
-  // canvas tem y para baixo; a geometria, para cima
-  t.flipY = true;
+  t.anisotropy = 8;
   return t;
 }
 
-// Lâmina HU66: aço com a trilha ondulada fresada no meio.
+function encaixarTextura(tex, x0, y0, x1, y1) {
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.repeat.set(1 / (x1 - x0), 1 / (y1 - y0));
+  tex.offset.set(-x0 / (x1 - x0), -y0 / (y1 - y0));
+  return tex;
+}
+
+function texturaBrilho(cor) {
+  const [c, g] = canvas(128, 128);
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, cor); r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  return new CanvasTexture(c);
+}
+
 function texturaLamina(larg, comp) {
   const esc = 20;
   const [c, g] = canvas(Math.round(larg * esc), Math.round(comp * esc));
@@ -188,109 +245,148 @@ function texturaSombra() {
 function criarModelo(mat) {
   const chave = new Group();
 
-  // Corpo: cantos de cima mais retos, base levemente afunilada.
-  // O lado esquerdo tem o canal da lâmina: o miolo é mais estreito ali e
-  // duas paredes finas (frente e verso) fecham o canal, como na chave real.
+  // Contorno do corpo: cantos de cima mais retos, base levemente afunilada.
+  const rt = 9, rb = 9.5, wb = W / 2 - 1.4;
   const s = new Shape();
-  const rt = 8.5, rb = 9.5, wb = W / 2 - 1.4, xi = -W / 2 + RASGO;
   s.moveTo(-wb + rb, BASE);
   s.lineTo(wb - rb, BASE);
   s.quadraticCurveTo(wb, BASE, wb + 0.5, BASE + rb);
   s.lineTo(W / 2, TOPO - rt);
   s.quadraticCurveTo(W / 2, TOPO, W / 2 - rt, TOPO);
-  s.lineTo(xi + rt - RASGO, TOPO);
-  s.quadraticCurveTo(xi, TOPO, xi, TOPO - rt + RASGO);
-  s.lineTo(xi, RASGO_FIM);
-  s.quadraticCurveTo(xi, RASGO_FIM - 2, -W / 2, RASGO_FIM - 3);
+  s.lineTo(-W / 2 + rt, TOPO);
+  s.quadraticCurveTo(-W / 2, TOPO, -W / 2, TOPO - rt);
   s.lineTo(-wb - 0.5, BASE + rb);
   s.quadraticCurveTo(-wb, BASE, -wb + rb, BASE);
-  const corpo = new Mesh(extrudar(s, T, BEV, 6, 24), mat.plastico);
-  chave.add(corpo);
 
-  const lab = new Shape();
-  lab.moveTo(xi + 1.5, RASGO_FIM - 3);
-  lab.lineTo(xi + 1.5, TOPO);
-  lab.lineTo(-W / 2 + rt, TOPO);
-  lab.quadraticCurveTo(-W / 2, TOPO, -W / 2, TOPO - rt);
-  lab.lineTo(-W / 2, RASGO_FIM - 3);
-  lab.lineTo(xi + 1.5, RASGO_FIM - 3);
-  [1, -1].forEach((lado) => {
-    const l = new Mesh(extrudar(lab, LABIO, 0.7, 4, 16), mat.plastico);
-    l.position.z = lado * (T / 2 - LABIO / 2);
-    chave.add(l);
+  const N = 240;
+  const pts = amostrar(s, N);
+  const CX = 0, CY = 8;
+
+  // Onde fica o canal da lâmina (lateral esquerda e o canto de cima).
+  let peso = pts.map((p) => (
+    (p.x < -W / 2 + 1.2 && p.y > RASGO_FIM && p.y < TOPO - rt + 1) ||
+    (p.x < -W / 2 + rt && p.y > TOPO - rt) ? 1 : 0));
+  for (let passada = 0; passada < 3; passada++) {
+    peso = peso.map((_, i) => (peso[(i - 2 + N) % N] + peso[(i - 1 + N) % N] + peso[i] + peso[(i + 1) % N] + peso[(i + 2) % N]) / 5);
+  }
+
+  // Linhas: centro do verso → verso → lateral redonda (com o canal) → frente → centro.
+  const ANEIS = 22, LADOS = 30;
+  const linhas = [];
+  for (let k = 0; k <= ANEIS; k++) linhas.push({ face: -1, s: k / ANEIS });
+  for (let j = 1; j < LADOS; j++) linhas.push({ lado: j });
+  for (let j = 0; j < 4; j++) linhas.push({ lado: 'especial', j });
+  for (let k = ANEIS; k >= 0; k--) linhas.push({ face: 1, s: k / ANEIS });
+
+  // Ângulos da lateral por coluna (inclui os degraus do canal).
+  const angulos = pts.map((p) => {
+    const qx = p.x - p.nx * R_BORDA, qy = p.y - p.ny * R_BORDA;
+    const hh = frente(qx, qy);
+    const ts = Math.asin(Math.min(0.98, RASGO_MEIA / hh)), e = 0.012;
+    const lista = [];
+    for (let j = 1; j < LADOS; j++) lista.push(-Math.PI / 2 + Math.PI * j / LADOS);
+    lista.push(-ts - e, -ts + e, ts - e, ts + e);
+    lista.sort((a, b) => a - b);
+    return { lista, hh };
   });
-  // fundo do canal (escuro), visível quando a lâmina está aberta
-  const fundo = new Mesh(new BoxGeometry(0.4, TOPO - RASGO_FIM, T - 2 * LABIO + 0.2), mat.fosco);
-  fundo.position.set(xi - 0.25, (TOPO + RASGO_FIM) / 2, 0);
-  chave.add(fundo);
+  const nFace = ANEIS + 1;
+  const corpoGeo = costurar(N, linhas.length, (i, k) => {
+    const p = pts[i];
+    const qx = p.x - p.nx * R_BORDA, qy = p.y - p.ny * R_BORDA;
+    if (k < nFace || k >= linhas.length - nFace) {
+      const L = linhas[k];
+      const x = CX + (qx - CX) * L.s, y = CY + (qy - CY) * L.s;
+      return [x, y, L.face * frente(x, y)];
+    }
+    const th = angulos[i].lista[k - nFace], hh = angulos[i].hh;
+    const z = hh * Math.sin(th);
+    let ins = R_BORDA * (1 - Math.cos(th));
+    if (Math.abs(z) < RASGO_MEIA) ins = Math.max(ins, RASGO * peso[i]);
+    return [p.x - p.nx * ins, p.y - p.ny * ins, z];
+  });
+  chave.add(new Mesh(corpoGeo, mat.plastico));
 
-  // Teclado de borracha (posição e tamanho da foto).
-  const px0 = -7.2, px1 = 12.6, py0 = BASE + 4.5, py1 = TOPO - 22.5;
-  const teclado = retArredondado(px0, py0, px1, py1, 4.2);
-  const texTeclado = encaixarTextura(texturaTeclado(px1 - px0, py1 - py0), px0, py0, px1, py1);
-  const matTeclado = new MeshPhysicalMaterial({ map: texTeclado, roughness: 0.7, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.6 });
-  const tec = new Mesh(extrudar(teclado, 1.6, 0.6, 4, 12), [matTeclado, mat.borracha]);
-  tec.position.z = T / 2 - 0.2;
-  chave.add(tec);
-  // moldura (degrau) em volta do teclado
-  const moldura = new Mesh(extrudar(retArredondado(px0 - 0.9, py0 - 0.9, px1 + 0.9, py1 + 0.9, 5), 0.8, 0.3, 3, 12), mat.plasticoFosco);
-  moldura.position.z = T / 2 - 0.3;
-  chave.add(moldura);
+  // Teclado: cama escura + três botões de borracha separados.
+  const tx0 = -7.4, tx1 = 12.8, ty0 = BASE + 5, ty1 = TOPO - 22;
+  const faixas = [[-0.6, ty1], [-16.6, -2.2], [ty0, -18.2]];
+  const centros = faixas.map((f) => ty1 - (f[0] + f[1]) / 2);
+  const tex = texturaTeclado(tx1 - tx0, ty1 - ty0, centros);
+  const matTecla = new MeshPhysicalMaterial({ map: tex, roughness: 0.62, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.55, sheen: 0.4, sheenRoughness: 0.8, sheenColor: new Color(0x444448) });
+  const uvTeclado = (x, y) => [(x - tx0) / (tx1 - tx0), (y - ty0) / (ty1 - ty0)];
+  chave.add(new Mesh(almofada(retCantos(tx0 - 0.9, ty0 - 0.9, tx1 + 0.9, ty1 + 0.9, 5.6, 5.6, 5.6, 5.6), 0.18, 0.12), mat.cama));
+  const raios = [[1.6, 1.6, 5, 5], [1.6, 1.6, 1.6, 1.6], [5, 5, 1.6, 1.6]];
+  const teclas = faixas.map((f, n) => {
+    const r = raios[n];
+    const m = new Mesh(almofada(retCantos(tx0, f[0], tx1, f[1], r[0], r[1], r[2], r[3]), 1.35, 0.85, uvTeclado), matTecla);
+    chave.add(m);
+    return m;
+  });
 
-  // Botão cromado que solta a lâmina (perto do pivô).
+  // Botão cromado que solta a lâmina.
   const botao = new Group();
-  const base = new Mesh(new CylinderGeometry(4.1, 4.1, 1.4, 48), mat.cromo);
-  base.rotation.x = Math.PI / 2;
-  const domo = new Mesh(new SphereGeometry(4.1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat.cromo);
-  domo.rotation.x = Math.PI / 2; domo.scale.set(1, 0.45, 1); domo.position.z = 0.7;
-  botao.add(base, domo);
-  botao.position.set(-3.5, TOPO - 8, T / 2 - 0.3);
+  const bx = -3.5, by = TOPO - 8.2;
+  const aro = new Mesh(new CylinderGeometry(4.3, 4.3, 1.2, 64), mat.plastico);
+  aro.rotation.x = Math.PI / 2;
+  const domo = new Mesh(new SphereGeometry(4.0, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2), mat.cromo);
+  domo.rotation.x = Math.PI / 2; domo.scale.set(1, 0.5, 1); domo.position.z = 0.4;
+  botao.add(aro, domo);
+  botao.position.set(bx, by, frente(bx, by) - 0.2);
   chave.add(botao);
+  const zBotao = botao.position.z;
 
-  // LED.
-  const led = new Mesh(new SphereGeometry(0.75, 20, 12), mat.led);
-  led.scale.z = 0.5; led.position.set(10.5, TOPO - 9.5, T / 2 + 0.05);
+  // LED do alarme (pisca quando aperta um botão).
+  const lx = 10.6, ly = TOPO - 9.6;
+  const led = new Mesh(new SphereGeometry(0.8, 24, 12), mat.led);
+  led.scale.z = 0.45; led.position.set(lx, ly, frente(lx, ly) + 0.02);
   chave.add(led);
+  const brilho = new Sprite(new SpriteMaterial({ map: texturaBrilho('rgba(255,40,30,.85)'), blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  brilho.position.set(lx, ly, frente(lx, ly) + 1.2);
+  brilho.scale.set(22, 22, 1);
+  chave.add(brilho);
+  const luzLed = new PointLight(0xff2a1e, 0, 40, 1.4);
+  luzLed.position.set(lx, ly, frente(lx, ly) + 4);
+  chave.add(luzLed);
 
-  // Argola cromada embaixo.
-  const ext = retArredondado(-10.5, BASE - 7.5, 10.5, BASE + 3, 6.5);
-  ext.holes.push(retArredondado(-7.6, BASE - 5, 7.6, BASE + 5, 4));
-  const argola = new Mesh(extrudar(ext, 4.2, 1.0, 5, 24), mat.cromo);
-  chave.add(argola);
+  // Argola cromada embaixo (tubo achatado em U).
+  const u = [];
+  const ax = 8.6, ay = BASE - 2.2, ar = 5.2;
+  for (let j = 0; j <= 6; j++) u.push(new Vector3(-ax, BASE + 4 - j * (BASE + 4 - ay) / 6, 0));
+  for (let j = 1; j < 24; j++) { const a = Math.PI + Math.PI * j / 24; u.push(new Vector3(ax * Math.cos(a), ay + ar * Math.sin(a), 0)); }
+  for (let j = 0; j <= 6; j++) u.push(new Vector3(ax, ay + j * (BASE + 4 - ay) / 6, 0));
+  const argGeo = new TubeGeometry(new CatmullRomCurve3(u), 160, 1.85, 32, false);
+  argGeo.scale(1, 1, 1.75);
+  chave.add(new Mesh(argGeo, mat.cromo));
 
   // Verso: medalhão cromado (sem marca) e a emenda das duas metades.
+  const mx = 1, my = TOPO - 19, mz = -frente(mx, my);
   const medalhao = new Group();
-  const aro = new Mesh(new CylinderGeometry(6.6, 6.6, 1.2, 64), mat.cromo);
-  aro.rotation.x = Math.PI / 2;
-  const centro = new Mesh(new CylinderGeometry(5.2, 5.2, 1.3, 64), mat.preto);
-  centro.rotation.x = Math.PI / 2;
-  const anel = new Mesh(new CylinderGeometry(3.4, 3.4, 1.35, 64), mat.cromo);
-  anel.rotation.x = Math.PI / 2;
-  const miolo = new Mesh(new CylinderGeometry(2.6, 2.6, 1.4, 64), mat.preto);
-  miolo.rotation.x = Math.PI / 2;
-  medalhao.add(aro, centro, anel, miolo);
-  medalhao.position.set(1, TOPO - 18, -T / 2 + 0.3);
+  const camadas = [[7, 0.5, mat.plastico], [6.3, 0.9, mat.cromo], [5.1, 1.0, mat.preto], [3.3, 1.05, mat.cromo], [2.5, 1.1, mat.preto]];
+  camadas.forEach(([r, h, m]) => {
+    const c = new Mesh(new CylinderGeometry(r, r, h, 72), m);
+    c.rotation.x = Math.PI / 2; c.position.z = -h / 2 + 0.25;
+    medalhao.add(c);
+  });
+  medalhao.position.set(mx, my, mz);
   chave.add(medalhao);
-  const emenda = new Mesh(new BoxGeometry(W - 3, 0.35, 0.4), mat.fosco);
-  emenda.position.set(0, -2, -T / 2 - 0.05);
-  chave.add(emenda);
+  const emendaPts = [];
+  for (let j = 0; j <= 30; j++) { const x = -W / 2 + R_BORDA + 0.6 + (W - 2 * R_BORDA - 1.2) * j / 30; emendaPts.push(new Vector3(x, -1.5, -frente(x, -1.5) - 0.02)); }
+  chave.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(emendaPts), 60, 0.22, 8, false), mat.fosco));
 
   // Lâmina HU66 (gira em volta do pivô, no plano da chave).
   const lam = new Shape();
   const lw = LAMINA_LARG / 2;
-  lam.moveTo(-lw - 0.6, 2.6);
-  lam.lineTo(lw + 0.6, 2.6);
-  lam.lineTo(lw + 0.6, -1.5); lam.lineTo(lw, -2.6);
+  lam.moveTo(-lw, 3.2);
+  lam.lineTo(lw, 3.2);
   lam.lineTo(lw, -LAMINA_COMP + 2.2);
   lam.lineTo(lw - 1.6, -LAMINA_COMP);
   lam.lineTo(-lw + 1.6, -LAMINA_COMP);
   lam.lineTo(-lw, -LAMINA_COMP + 2.2);
-  lam.lineTo(-lw, -2.6); lam.lineTo(-lw - 0.6, -1.5);
-  lam.lineTo(-lw - 0.6, 2.6);
-  const texLam = encaixarTextura(texturaLamina(LAMINA_LARG, LAMINA_COMP + 2.6), -lw, -LAMINA_COMP, lw, 2.6);
+  lam.lineTo(-lw, 3.2);
+  const texLam = encaixarTextura(texturaLamina(LAMINA_LARG, LAMINA_COMP + 3.2), -lw, -LAMINA_COMP, lw, 3.2);
   texLam.flipY = true;
-  const matLamFace = new MeshStandardMaterial({ map: texLam, bumpMap: texLam, bumpScale: 0.6, metalness: 1, roughness: 0.28, envMapIntensity: 1.2 });
-  const lamGeo = extrudar(lam, LAMINA_ESP, 0.35, 2, 4);
+  const matLamFace = new MeshStandardMaterial({ map: texLam, bumpMap: texLam, bumpScale: 0.6, metalness: 1, roughness: 0.25, envMapIntensity: 1.3 });
+  const lamGeo = new ExtrudeGeometry(lam, { depth: LAMINA_ESP - 0.7, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.35, bevelSegments: 3, curveSegments: 4 });
+  lamGeo.translate(0, 0, -(LAMINA_ESP - 0.7) / 2);
   lamGeo.rotateY(Math.PI / 2); // face larga virada para o lado, como na chave real
   const lamina = new Mesh(lamGeo, [matLamFace, mat.aco]);
   const pivo = new Group();
@@ -298,13 +394,15 @@ function criarModelo(mat) {
   pivo.add(lamina);
   chave.add(pivo);
 
-  return { chave, pivo, botao };
+  return { chave, pivo, botao, zBotao, teclas, led, brilho, luzLed };
 }
 
 // ---------- animação ----------
-const CICLO = 10; // segundos
+const CICLO = 12; // segundos
 function suave(x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); }
-// mola: passa do ponto e volta (tranco da lâmina abrindo)
+function suave2(x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6 - 15) + 10); }
+function pulso(t, ini, dur) { return t > ini && t < ini + dur ? Math.sin(((t - ini) / dur) * Math.PI) : 0; }
+// tranco da mola: chega rápido e treme um pouco no batente
 function mola(x) {
   if (x <= 0) return 0;
   if (x < 0.4) { const u = 1 - x / 0.4; return 1 - u * u * u; }
@@ -313,17 +411,19 @@ function mola(x) {
   return 1 - 0.03 * Math.exp(-7 * d) * Math.sin(28 * d);
 }
 
+// 0.7 aperta o botão · 1.0 a lâmina abre · 2.2–5.0 gira · 5.2–6.0 fecha ·
+// 6.4 aperta "travar" e a luz pisca duas vezes · 8.0–10.8 gira · repete.
 function estado(t) {
-  // 0–1.2 parado de frente · 1.2 aperta o botão · 1.35–2.4 abre ·
-  // 2.6–7 dá uma volta inteira · 7.6–8.6 fecha · resto parado.
-  const aperto = t > 1.15 && t < 1.55 ? Math.sin(((t - 1.15) / 0.4) * Math.PI) : 0;
+  const aperto = pulso(t, 0.7, 0.35) + pulso(t, 5.05, 0.3);
   let abre;
-  if (t < 1.35) abre = 0;
-  else if (t < 7.6) abre = mola((t - 1.35) / 1.05);
-  else if (t < 8.6) abre = 1 - suave((t - 7.6) / 1.0);
+  if (t < 1.0) abre = 0;
+  else if (t < 5.2) abre = mola((t - 1.0) / 1.0);
+  else if (t < 6.0) abre = 1 - suave((t - 5.2) / 0.8);
   else abre = 0;
-  const volta = suave((t - 2.6) / 4.4) * Math.PI * 2;
-  return { aperto, abre, volta };
+  const volta = (suave2((t - 2.2) / 2.8) + suave2((t - 8.0) / 2.8)) * Math.PI * 2;
+  const trava = pulso(t, 6.45, 0.45);
+  const led = Math.max(pulso(t, 6.55, 0.22), pulso(t, 6.95, 0.22));
+  return { aperto, abre, volta, trava, led };
 }
 
 export function montar(el, opcoes = {}) {
@@ -356,18 +456,17 @@ export function montar(el, opcoes = {}) {
   cena.add(luz, recorte);
 
   const mat = {
-    plastico: new MeshPhysicalMaterial({ color: 0x0a0a0b, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.9 }),
-    plasticoFosco: new MeshPhysicalMaterial({ color: 0x0c0c0d, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
-    borracha: new MeshStandardMaterial({ color: 0x141416, roughness: 0.8 }),
-    fosco: new MeshStandardMaterial({ color: 0x050505, roughness: 0.9 }),
+    plastico: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.0 }),
+    cama: new MeshStandardMaterial({ color: 0x050506, roughness: 0.85 }),
+    fosco: new MeshStandardMaterial({ color: 0x030303, roughness: 0.9 }),
     preto: new MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: 0.2, clearcoat: 1 }),
-    cromo: new MeshStandardMaterial({ color: 0xf2f2f2, metalness: 1, roughness: 0.08, envMapIntensity: 1.4 }),
+    cromo: new MeshStandardMaterial({ color: 0xf4f4f4, metalness: 1, roughness: 0.07, envMapIntensity: 1.5 }),
     aco: new MeshStandardMaterial({ color: 0xcfd3d8, metalness: 1, roughness: 0.3 }),
-    led: new MeshStandardMaterial({ color: 0x2a0a0a, roughness: 0.2, emissive: new Color(0x3a0000), emissiveIntensity: 0.6 }),
+    led: new MeshStandardMaterial({ color: 0x3a0c0c, roughness: 0.2, emissive: new Color(0xff2418), emissiveIntensity: 0.08 }),
   };
-  const { chave, pivo, botao } = criarModelo(mat);
+  const m = criarModelo(mat);
   const palco = new Group();
-  palco.add(chave);
+  palco.add(m.chave);
   cena.add(palco);
 
   const sombra = new Mesh(new PlaneGeometry(70, 26), new MeshBasicMaterial({ map: texturaSombra(), transparent: true, depthWrite: false }));
@@ -391,15 +490,18 @@ export function montar(el, opcoes = {}) {
 
   function desenhar(t) {
     const e = estado(t);
-    pivo.rotation.z = -Math.PI * e.abre;
-    botao.position.z = T / 2 - 0.3 - 0.9 * e.aperto;
-    // Mantém o conjunto centrado: fechada a chave é mais baixa; aberta, mais alta.
+    m.pivo.rotation.z = -Math.PI * e.abre;
+    m.botao.position.z = m.zBotao - 0.9 * e.aperto;
+    m.teclas[0].position.z = -0.7 * e.trava;
+    m.led.material.emissiveIntensity = 0.08 + 5 * e.led;
+    m.brilho.material.opacity = e.led;
+    m.luzLed.intensity = 900 * e.led;
     const a = Math.min(1, Math.max(0, e.abre));
     const centro = -5 + 26 * a;
     cam.position.z = (222 + 95 * a) * (opcoes.zoom || 1); // afasta a câmera quando a lâmina sai
-    palco.position.y = -centro + Math.sin(t * 1.3) * 1.2;
+    palco.position.y = -centro + Math.sin(t * 1.3) * 1.0;
     palco.rotation.y = 0.42 + e.volta + Math.sin(t * 0.8) * 0.05;
-    palco.rotation.x = 0.1;
+    palco.rotation.x = 0.1 + Math.sin(t * 0.6) * 0.03;
     palco.rotation.z = 0.06 + (opcoes.inclinar || 0);
     sombra.position.y = -centro - 52;
     sombra.scale.x = 0.8 + 0.2 * Math.abs(Math.cos(palco.rotation.y));

@@ -206,6 +206,45 @@
   }
   $('chave-foto').addEventListener('click', abrirCanivete);
 
+  // Modelo 3D da chave (Sketchfab, "Porsche Key - VR-Model" de Monokultur-Studio).
+  // Só com internet e sem economia de dados. A API oficial avisa quando o
+  // modelo está pronto; só então ele aparece no lugar da chave em foto. Se
+  // falhar ou demorar, a foto continua.
+  var SKETCHFAB_UID = '3cd41254078b49e7b12ad62ed9dc9161';
+  function carregarChave3d() {
+    var conexao = navigator.connection || {};
+    if (!navigator.onLine || conexao.saveData) return;
+    var caixa = $('chave-3d');
+    var script = document.createElement('script');
+    script.src = 'https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js';
+    script.async = true;
+    script.onload = function () {
+      if (!window.Sketchfab) return;
+      var iframe = document.createElement('iframe');
+      iframe.title = 'Chave em 3D';
+      iframe.setAttribute('allow', 'autoplay; xr-spatial-tracking');
+      iframe.setAttribute('tabindex', '-1');
+      caixa.appendChild(iframe);
+      var desistir = setTimeout(function () { caixa.innerHTML = ''; }, 25000);
+      new window.Sketchfab(iframe).init(SKETCHFAB_UID, {
+        autostart: 1, preload: 1, autospin: 0.35, camera: 0, transparent: 1, dnt: 1,
+        ui_theme: 'dark', ui_controls: 0, ui_infos: 0, ui_stop: 0, ui_inspector: 0, ui_settings: 0,
+        ui_help: 0, ui_hint: 0, ui_vr: 0, ui_ar: 0, ui_fullscreen: 0, ui_annotations: 0,
+        ui_loading: 0, ui_watermark: 0, ui_watermark_link: 0, ui_color: 'd4af37',
+        success: function (api) {
+          api.addEventListener('viewerready', function () {
+            clearTimeout(desistir);
+            document.querySelector('#screen-home .hero').classList.add('com-3d');
+            $('chave-3d-credito').hidden = false;
+          });
+        },
+        error: function () { clearTimeout(desistir); caixa.innerHTML = ''; },
+      });
+    };
+    document.head.appendChild(script);
+  }
+  window.addEventListener('load', function () { setTimeout(carregarChave3d, 300); });
+
   function atualizarRelogio() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }

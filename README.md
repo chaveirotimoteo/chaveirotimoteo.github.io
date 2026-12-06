@@ -56,6 +56,14 @@ A tabela pode ler a **planilha do Google ao vivo**: veja
 `tabelachaveirotimoteo/apps-script/README.md`. Enquanto isso não estiver
 configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
 
+### Chave 3D da abertura
+
+Com internet, a abertura da Central mostra o modelo 3D "Porsche Key - VR-Model"
+(Monokultur-Studio, Sketchfab) girando dentro do anel, pela API oficial de
+embed do Sketchfab (`carregarChave3d` em `app/assets/app.js`). Sem internet,
+com economia de dados ou se o modelo não carregar, fica a chave em foto
+animada só com CSS.
+
 ## Técnico
 
 Ícone **Técnico** na tela inicial: um botão para cada máquina (**KD**

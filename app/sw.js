@@ -7,13 +7,13 @@
 // A tabela de valores (../tabelachaveirotimoteo/data.json) também é guardada
 // aqui, para a busca de itens no orçamento funcionar offline.
 
-const CACHE = 'central-v18';
+const CACHE = 'central-v19';
 const ASSETS = [
   './',
   './index.html',
   './assets/style.css',
   './assets/central.css?v=13',
-  './assets/app.js',
+  './assets/app.js?v=2',
   './img/tecnico/kd.webp?v=1',
   './img/tecnico/vvdi.webp?v=1',
   './img/tecnico/km100.webp?v=1',
@@ -56,8 +56,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // cache: 'no-cache' faz o navegador conferir com o servidor a cada vez.
+  // Sem isso, o cache HTTP (GitHub Pages guarda por até 10 min) podia
+  // misturar a página nova com arquivos da versão anterior logo após uma
+  // atualização.
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

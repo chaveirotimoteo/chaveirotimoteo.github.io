@@ -38,15 +38,16 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
    background-position. Planos inteiros recortados com clip-path somem no
    Chrome quando se cruzam em 3D, por isso não usar clip-path aqui. */
 .cf-c,.cf-p,.cf-fx{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);}
-/* Corpo: camadas escuras cortadas pelo perfil e pelo corte transversal do
-   modelo 3D; as de cima, mais estreitas, são o cromado da faixa. */
-.cf-c{transform:translateZ(var(--z));filter:brightness(var(--b)) contrast(1.3);
-  background:url(../../shared/chave/frente.webp?v=4) no-repeat;background-size:116px 288px;
-  background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-.cf-c.cf-cromo{filter:grayscale(1) brightness(var(--b)) contrast(1.6);}
-/* Superfície: tiras da foto, cada uma na altura e inclinação do perfil. O
-   scaleY compensa a inclinação: de frente, a foto fica exatamente igual. */
-.cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) scaleY(var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+/* Corpo: preto liso, no contorno da foto (máscara), cortado pelo perfil.
+   Sem cópias da foto aqui: vistas de lado elas pareciam uma segunda chave. */
+.cf-c{transform:translateZ(var(--z));background:var(--cor);
+  -webkit-mask:url(../../shared/chave/frente.webp?v=4) no-repeat;mask:url(../../shared/chave/frente.webp?v=4) no-repeat;
+  -webkit-mask-size:116px 288px;mask-size:116px 288px;
+  -webkit-mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
+/* Superfície: tiras da foto na altura e inclinação do perfil; os painéis
+   dos lados também inclinam para fora (rotateY). O scale compensa as
+   inclinações: de frente, a foto fica exatamente igual. */
+.cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
 .cf-p{--img:url(../../shared/chave/frente.webp?v=4);
   background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,var(--img) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
@@ -55,7 +56,7 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
   -webkit-mask-size:116px 288px;mask-size:116px 288px;
   -webkit-mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}
-.cf-p.cf-v{--img:url(../../shared/chave/verso.webp?v=2);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scaleY(var(--s));}
+.cf-p.cf-v{--img:url(../../shared/chave/verso.webp?v=2);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
 .cf-fx{pointer-events:none;}
 .cf-fx-in{position:absolute;width:116px;height:288px;}
 .cf-aperto{position:absolute;left:45.8%;top:34.2%;width:40%;height:17%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;

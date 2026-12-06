@@ -1,103 +1,97 @@
 """Gera as camadas da chave 3D da abertura da Central (app/index.html).
 
 Uso:  python3 shared/chave/gerador/gera.py
-Ele troca, no app/index.html, tudo o que está dentro de <div class="cf-giro">.
+Troca, no app/index.html, tudo o que está dentro de <div class="cf-giro">.
 
-O formato vem de perfil.json (perfil lateral medido no modelo 3D) e da tabela
-WH abaixo (corte transversal visto da ponta). O CSS fica em
-app/assets/central.css (.cf-c, .cf-p, .cf-fx).
+Formato: perfil lateral medido no modelo 3D (perfil.json). A frente é uma
+superfície contínua feita de tiras da foto: no meio a faixa cromada, na
+altura do perfil; dos lados, painéis inclinados que descem até a lateral
+(o "ombro" arredondado do corte do modelo). Sem degraus: com degraus a faixa
+parecia uma segunda chave flutuando ao girar. O corpo por dentro é preto
+liso (sem cópias da foto, que viravam "fantasmas" vistos de lado).
+CSS em app/assets/central.css (.cf-c, .cf-p, .cf-fx).
 """
-import numpy as np, math, json, os, re, sys
+import numpy as np, math, json, os, sys
 AQUI=os.path.dirname(os.path.abspath(__file__))
 RAIZ=os.path.abspath(os.path.join(AQUI,'..','..','..'))
 P=json.load(open(os.path.join(AQUI,'perfil.json')))
 u0=np.array(P['u']); hi0=np.array(P['hi']); lo0=np.array(P['lo'])
 k=np.ones(9)/9
-def suav(a): return np.convolve(np.pad(a,4,mode='edge'),k,mode='valid')
+suav=lambda a: np.convolve(np.pad(a,4,mode='edge'),k,mode='valid')
 hi0=suav(hi0); lo0=suav(lo0)
 hi=lambda u: float(np.interp(u,u0,hi0))
 lo=lambda u: float(np.interp(u,u0,lo0))
-WPX=116
-L=116*824/332          # altura da chave na tela (px)
-T=round(0.234*L)       # espessura, proporção do modelo
-SIDE=0.62              # altura das laterais (fora da faixa cromada)
-BAND=(18.0,75.0)       # faixa cromada no x da foto (%)
-# corte transversal (vista da ponta): largura x altura
-WH=[(0,.30),(.06,.80),(.1,.92),(.2,.98),(.3,1),(.6,1),(.62,.97),(.7,.80),(.8,.66),(.9,.6),(1,.57)]
-def w(h): return float(np.interp(h,[a for a,b in WH],[b for a,b in WH]))
+
+WPX=116; L=116*824/332          # chave na tela (px)
+T=round(0.234*L)                # espessura: 23,4% do comprimento (modelo)
+BAND=(18.0,75.0)                # faixa cromada no x da foto (%)
+DESCE=0.2                       # quanto os lados descem em relação à faixa (fração de T)
+# arredondado das costas (vista da ponta): largura x altura, só embaixo
+WB=[(0,.55),(.05,.85),(.1,.94),(.2,.99),(.3,1),(1,1)]
+wb=lambda h: float(np.interp(h,[a for a,b in WB],[b for a,b in WB]))
+rows=[0,.03,.07,.13,.22,.33,.45,.57,.69,.8,.89,.95,.985,1]
 z=lambda h:(h-0.5)*T
 f=lambda v:('%.2f'%v).rstrip('0').rstrip('.')
-ycss=lambda u:(1-u)*100   # brasão em cima
-FR='../shared/chave/frente.webp?v=4'; VE='../shared/chave/verso.webp?v=2'
-
-rows=[0,.015,.035,.06,.1,.16,.24,.33,.43,.53,.63,.72,.8,.87,.925,.96,.985,1]
-html=[]
-EPS=1.3/T
+ycss=lambda u:(1-u)*100         # brasão em cima
 hiPL=lambda u: float(np.interp(u,rows,[hi(r) for r in rows]))
 loPL=lambda u: float(np.interp(u,rows,[lo(r) for r in rows]))
-# --- corpo: camadas escuras (laterais), cortadas pelo perfil ---
-STEP=2.2
-n=int(T/STEP)
+desce=lambda u: min(DESCE,0.45*(hi(u)-lo(u)))     # nas pontas desce menos
+desPL=lambda u: float(np.interp(u,rows,[desce(r) for r in rows]))
+EPS=1.2/T
+html=[]
 us=np.linspace(0,1,2001)
+
+def camada(h,cond,l,r,cor):
+    ok=[u for u in us if cond(u)]
+    if not ok: return
+    ua,ub=min(ok),max(ok)
+    X=l/100*WPX; Wd=(100-l-r)/100*WPX
+    Y=ycss(ub)/100*L; Hd=(ycss(ua)-ycss(ub))/100*L
+    if Hd<1: return
+    html.append(f'<i class="cf-c" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(z(h))}px;--cor:{cor}"></i>')
+
+# --- corpo: preto liso. Camadas inteiras até a borda de baixo dos painéis,
+#     e um miolo da largura da faixa até a faixa. ---
+STEP=2.4
+n=int(T/STEP)
 for i in range(n):
     h=(i+.5)/n
-    ok=[u for u in us if loPL(u)+EPS<=h<=hiPL(u)-EPS]
-    if not ok: continue
-    ua,ub=min(ok),max(ok)
-    top=ycss(ub); bot=100-ycss(ua)
-    ww=w(h)
-    if h>SIDE:
-        c=(BAND[0]+BAND[1])/2; half=max(ww*100/2,(BAND[1]-BAND[0])/2)
-        l=max(0,c-half); r=max(0,100-(c+half))
-    else:
-        l=r=(1-ww)*50
-    cromo=h>0.86
-    b=0.42 if cromo else 0.05+0.09*math.sin(math.pi*min(h,SIDE)/SIDE)
-    cls='cf-c cf-cromo' if cromo else 'cf-c'
-    X=l/100*WPX; Y=top/100*L; Wd=(100-l-r)/100*WPX; Hd=(100-top-bot)/100*L
-    html.append(f'<i class="{cls}" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(z(h))}px;--b:{f(b)}"></i>')
+    g=int(14+10*math.sin(math.pi*h))
+    cor='#%02x%02x%02x'%(g,g,g+2)
+    m=(1-wb(h))*50
+    camada(h,lambda u:loPL(u)+EPS<=h<=hiPL(u)-desPL(u)-EPS,m,m,cor)
+    if h>0.3:
+        camada(h,lambda u:hiPL(u)-desPL(u)-EPS<h<=hiPL(u)-EPS and h>=loPL(u)+EPS,BAND[0]+2,100-BAND[1]+2,cor)
 
-def peca(cls,ua,ub,hfun,verso=False,lr=(0,0),filhos='',extra=''):
-    yt,yb=ycss(ub),ycss(ua)               # yt < yb (px% de cima para baixo)
-    if verso: zt,zb=(0.5-lo(ub))*T,(0.5-lo(ua))*T
-    else: zt,zb=z(hfun(ub)),z(hfun(ua))
+def peca(cls,ua,ub,zfun,lr=(0,0),ay=0.0,filhos='',verso=False):
+    yt,yb=ycss(ub),ycss(ua)
+    zt,zb=zfun(ub),zfun(ua)
     dy=(yb-yt)/100*L
-    ang=math.atan2(zb-zt,dy)
-    s=1/math.cos(ang)
-    zc=(zt+zb)/2+(0.35 if not verso else 0.35)
-    o=(yt+yb)/2
-    # sobreposição mínima entre tiras para não abrir fresta
-    t=max(0,yt-.25); bo=max(0,100-yb-.25)
+    ax=math.atan2(zb-zt,dy)
+    t=max(0,yt-.3); bo=max(0,100-yb-.3)
     X=lr[0]/100*WPX; Wd=(100-lr[0]-lr[1])/100*WPX; Y=t/100*L; Hd=(100-t-bo)/100*L
+    zc=(zt+zb)/2+0.3
     if filhos: filhos=f'<span class="cf-fx-in" style="left:{f(-X)}px;top:{f(-Y)}px">{filhos}</span>'
-    return (f'<i class="{cls}" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(zc)}px;--a:{f(math.degrees(ang))}deg;--s:{f(s)}{extra}">{filhos}</i>')
+    sx=1/math.cos(ay)
+    return (f'<i class="{cls}" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(zc)}px;'
+            f'--a:{f(math.degrees(ax))}deg;--s:{f(1/math.cos(ax))};--ay:{f(math.degrees(ay))}deg;--sx:{f(sx)}">{filhos}</i>')
 
-lado=lambda u:min(hi(u),SIDE)
-# --- verso (costas) em tiras ---
+faixa=lambda u: z(hiPL(u))
+# --- costas ---
 for a,b in zip(rows[:-1],rows[1:]):
-    html.append(peca('cf-p cf-v',a,b,None,verso=True))
-# --- frente: tira inteira na altura das laterais + faixa cromada por cima ---
+    html.append(peca('cf-p cf-v',a,b,lambda u:(0.5-loPL(u))*T))
+# --- frente: faixa + painéis laterais inclinados ---
 for a,b in zip(rows[:-1],rows[1:]):
-    html.append(peca('cf-p',a,b,lado))
-for a,b in zip(rows[:-1],rows[1:]):
-    um=(a+b)/2
-    if max(hi(a),hi(b),hi(um))<=SIDE+0.02: continue
-    hb=lambda u:max(hi(u),SIDE)
-    html.append(peca('cf-p cf-faixa',a,b,hb,lr=(BAND[0],100-BAND[1])))
-# --- ombros: degraus de foto entre a lateral e a faixa (corte do modelo) ---
-c=(BAND[0]+BAND[1])/2
-for Lv in (0.72,0.82):
-    half=max(w(Lv)*50,(BAND[1]-BAND[0])/2+1.5)
-    for a,b in zip(rows[:-1],rows[1:]):
-        um=(a+b)/2
-        if max(hiPL(a),hiPL(b),hiPL(um))<=Lv+0.02: continue
-        html.append(peca('cf-p cf-ombro',a,b,lambda u,Lv=Lv:max(SIDE,min(hi(u),Lv)),lr=(c-half,100-(c+half))))
-# --- efeitos: planos próprios na altura da superfície ---
-def plano(cls,ua,ub,hfun,filhos):
-    return peca('cf-fx '+cls,ua,ub,hfun,filhos=filhos)
-hb=lambda u:max(hi(u),SIDE)
-html.append(plano('cf-fx-botao',.575,.80,hb,'<i class="cf-aperto"></i><i class="cf-led"></i><i class="cf-halo"></i>'))
-html.append(plano('cf-fx-brasao',.84,.99,hb,'<i class="cf-brasao"></i>'))
+    html.append(peca('cf-p',a,b,faixa,lr=(BAND[0],100-BAND[1])))
+    um=(a+b)/2; d=desce(um)*T
+    for lado,(x0,x1) in (('e',(0,BAND[0])),('d',(BAND[1],100))):
+        wpx=(x1-x0)/100*WPX
+        ay=math.atan2(d,wpx)*(1 if lado=='e' else -1)
+        html.append(peca('cf-p',a,b,lambda u:z(hiPL(u))-desce(u)*T/2,lr=(x0,100-x1),ay=ay))
+# --- efeitos, na superfície da faixa ---
+html.append(peca('cf-fx',.575,.80,faixa,lr=(BAND[0],100-BAND[1]),filhos='<i class="cf-aperto"></i><i class="cf-led"></i><i class="cf-halo"></i>'))
+html.append(peca('cf-fx',.84,.99,faixa,lr=(BAND[0],100-BAND[1]),filhos='<i class="cf-brasao"></i>'))
+
 print('espessura',T,'px; elementos',len(html),file=sys.stderr)
 idx=os.path.join(RAIZ,'app','index.html')
 pag=open(idx,encoding='utf-8').read()

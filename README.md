@@ -61,8 +61,7 @@ configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
 Ícone **Técnico** na tela inicial: um botão para cada máquina (**KD**
 KD-X2/KD-X4, **Mini VVDi**, **KM100 Autel**, **Tank 2M2**), cada um abre a
 planilha da máquina no Google Planilhas. Os links ficam em `app/index.html`
-(seção `screen-tecnico`). Para trocar o desenho pela foto da máquina, ponha a
-foto em `app/img/tecnico/` e troque o `<svg>` do botão por um `<img>`.
+(seção `screen-tecnico`) e as fotos das máquinas em `app/img/tecnico/`.
 
 ## Instalar no celular
 

@@ -170,8 +170,8 @@ body .tiles .tile:last-child:nth-child(even){grid-column:1 / -1;flex-direction:r
   transition:transform .15s,border-color .15s;}
 .maquina::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#e0b63f,transparent);opacity:.7;}
 .maquina:active{transform:scale(.97);border-color:rgba(245,205,85,.5);}
-.maq-foto{display:grid;place-items:center;width:100%;aspect-ratio:96/80;margin-bottom:4px;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(224,182,63,.14),transparent 65%);}
-.maq-foto svg,.maq-foto img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));}
+.maq-foto{position:relative;display:block;width:100%;aspect-ratio:96/80;margin-bottom:4px;border-radius:12px;background:radial-gradient(circle at 50% 40%,rgba(224,182,63,.14),transparent 65%);}
+.maq-foto svg,.maq-foto img{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));}
 .maq-nome{font:800 1.12rem var(--ui);color:#fff;}
 .maq-sub{font-size:.8rem;color:#a9abb3;line-height:1.3;}
 .maq-abrir{margin-top:6px;font:700 .82rem var(--ui);color:#ffe08a;}

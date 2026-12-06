@@ -1,4 +1,4 @@
-const CACHE = 'socorro-v8';
+const CACHE = 'socorro-v9';
 const ASSETS = [
   './',
   './index.html',

@@ -1,4 +1,4 @@
-const CACHE = 'precos-v7';
+const CACHE = 'precos-v8';
 const ASSETS = [
   './',
   './index.html',

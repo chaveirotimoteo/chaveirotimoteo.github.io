@@ -11,49 +11,50 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
 /* ===== Abertura: logo com canivete, anel girando e relógio ===== */
 .hero{position:relative;text-align:center;padding:14px 0 4px;margin-bottom:16px;}
 .hero-ring{
-  position:absolute;left:50%;top:44px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  position:absolute;left:50%;top:66px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
   background:conic-gradient(from 0deg,transparent 0 55%,rgba(245,205,85,.65) 70%,rgba(255,255,255,.35) 82%,transparent 92%);
   -webkit-mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
           mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
   animation:girar 9s linear infinite;opacity:.85;pointer-events:none;
 }
 .hero::before{
-  content:"";position:absolute;left:50%;top:44px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  content:"";position:absolute;left:50%;top:66px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
   background:radial-gradient(circle,rgba(224,182,63,.18),transparent 62%);pointer-events:none;
 }
 @keyframes girar{to{transform:rotate(360deg);}}
 
-/* Chave (foto real) em 3D só com CSS. Corpo inteiriço: 30 camadas da
-   silhueta formam a lateral. Linha do tempo (12 s):
+/* Chave (foto real) em 3D só com CSS. Corpo inteiriço e grosso como a chave real:
+   48 camadas da silhueta formam a lateral arredondada (as de cima, cromadas). Linha do tempo (12 s):
    em pé de frente → aperta "abrir" (LED vermelho acende) → volta inteira →
    brilho no brasão → deita como um carro e gira na mesa (LED acende de novo)
    → levanta → repete. */
-.chave-foto{position:relative;width:124px;aspect-ratio:386/908;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:12s;}
+.chave-foto{position:relative;width:136px;aspect-ratio:332/824;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:12s;}
 .cf-flutua,.cf-giro{position:absolute;inset:0;transform-style:preserve-3d;}
 .cf-flutua{animation:cf-flutuar 4s ease-in-out infinite;}
 .cf-giro{animation:cf-girar var(--ciclo) infinite;}
 .cf-camada{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(var(--z)) scale(var(--s));filter:brightness(var(--b)) contrast(1.4);}
+.cf-camada.cf-cromo{filter:grayscale(1) brightness(var(--b)) contrast(1.6);}
 .cf-face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;}
 .cf-face img{display:block;width:100%;height:100%;}
-.cf-frente{transform:translateZ(15px);}
-.cf-verso{transform:rotateY(180deg) translateZ(15px);}
+.cf-frente{transform:translateZ(24px) scale(.94);}
+.cf-verso{transform:rotateY(180deg) translateZ(24px) scale(.94);}
 .cf-brilho{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat;
   background-size:300% 100%;background-position:120% 0;
   -webkit-mask:var(--img) center/100% 100% no-repeat;mask:var(--img) center/100% 100% no-repeat;
   animation:cf-reflexo var(--ciclo) infinite;}
-.cf-frente .cf-brilho{--img:url(../../shared/chave/frente.webp?v=2);}
-.cf-verso .cf-brilho{--img:url(../../shared/chave/verso.webp?v=1);}
-/* botão de abrir (3º) afunda; a janela vermelha logo abaixo é o LED */
-.cf-aperto{position:absolute;left:49.2%;top:50.2%;width:40%;height:16%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;
+.cf-frente .cf-brilho{--img:url(../../shared/chave/frente.webp?v=3);}
+.cf-verso .cf-brilho{--img:url(../../shared/chave/verso.webp?v=2);}
+/* botão de abrir (1º, logo abaixo do brasão) afunda; a faixa vermelha acima dele é o LED */
+.cf-aperto{position:absolute;left:45.8%;top:34.2%;width:40%;height:17%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse,rgba(0,0,0,.45),rgba(0,0,0,.2) 60%,transparent 82%);animation:cf-apertar var(--ciclo) infinite;}
-.cf-led{position:absolute;left:49.2%;top:67.4%;width:39%;height:16%;transform:translate(-50%,-50%);border-radius:9%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+.cf-led{position:absolute;left:45.8%;top:23.7%;width:40%;height:3.4%;transform:translate(-50%,-50%);border-radius:30%;pointer-events:none;opacity:0;mix-blend-mode:screen;
   background:radial-gradient(ellipse 60% 55% at 50% 50%,#ffd2c8 0 8%,#ff3b2a 30%,rgba(255,30,20,.55) 60%,rgba(255,20,10,.15) 85%,transparent 100%);
   box-shadow:0 0 18px 6px rgba(255,40,25,.55);animation:cf-piscar var(--ciclo) infinite;}
-.cf-halo{position:absolute;left:49%;top:67%;width:170%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+.cf-halo{position:absolute;left:45.8%;top:23.7%;width:170%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
   background:radial-gradient(circle,rgba(255,50,30,.32),rgba(255,40,25,.1) 38%,transparent 66%);animation:cf-piscar var(--ciclo) infinite;}
 /* brasão: brilho que passa e uma estrelinha */
-.cf-brasao{position:absolute;left:49%;top:88.5%;width:31%;height:12%;transform:translate(-50%,-50%);border-radius:40% 40% 48% 48%;pointer-events:none;overflow:hidden;mix-blend-mode:screen;
+.cf-brasao{position:absolute;left:46%;top:8.6%;width:30%;height:16%;transform:translate(-50%,-50%);border-radius:40% 40% 48% 48%;pointer-events:none;overflow:hidden;mix-blend-mode:screen;
   background:radial-gradient(ellipse at 50% 45%,rgba(255,214,120,.22),transparent 70%);animation:cf-brasao-pulso 3s ease-in-out infinite;}
 @keyframes cf-brasao-pulso{0%,100%{opacity:.6;}50%{opacity:1;}}
 .cf-brasao::before{content:"";position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.95) 50%,transparent 70%);transform:translateX(-120%);animation:cf-brasao-luz var(--ciclo) infinite;}

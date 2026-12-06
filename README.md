@@ -18,9 +18,10 @@ luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
 ícone 3D na Central). Fonte **Exo 2** para textos e valores (números largos,
 fáceis de ler) e Orbitron só no relógio, guardadas em `shared/fonts/`
 (funcionam sem internet). Na tela inicial fica a **chave presencial (foto
-real, modelo de 3 botões com o LED vermelho)** com corpo inteiriço: fica em pé
-e gira, o LED acende ao apertar "abrir", o brasão ganha brilho, depois ela
-deita como um carro e gira na mesa. Animação só em CSS (`app/assets/central.css`),
+real da frente e do verso, com a faixa vermelha do LED acima do botão de
+abrir)** com corpo grosso e arredondado como a chave de verdade: fica em pé e
+gira, o LED acende ao apertar "abrir", o brasão ganha brilho, depois ela deita
+como um carro e gira na mesa. Animação só em CSS (`app/assets/central.css`),
 fotos em `shared/chave/`. O nome da loja fica escrito embaixo e o ícone da
 Central (celular e navegador) é a mesma chave.
 

@@ -11,39 +11,40 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
 /* ===== Abertura: logo com canivete, anel girando e relógio ===== */
 .hero{position:relative;text-align:center;padding:14px 0 4px;margin-bottom:16px;}
 .hero-ring{
-  position:absolute;left:50%;top:66px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  position:absolute;left:50%;top:42px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
   background:conic-gradient(from 0deg,transparent 0 55%,rgba(245,205,85,.65) 70%,rgba(255,255,255,.35) 82%,transparent 92%);
   -webkit-mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
           mask:radial-gradient(circle,transparent 61%,#000 62%,#000 63.5%,transparent 64.5%);
-  animation:girar 9s linear infinite;opacity:.85;pointer-events:none;
+  animation:girar 9s linear infinite;opacity:.5;pointer-events:none;
 }
 .hero::before{
-  content:"";position:absolute;left:50%;top:66px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
-  background:radial-gradient(circle,rgba(224,182,63,.18),transparent 62%);pointer-events:none;
+  content:"";position:absolute;left:50%;top:42px;width:260px;height:260px;margin-left:-130px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,0,0,.62) 0 34%,rgba(0,0,0,.35) 50%,rgba(224,182,63,.07) 60%,transparent 70%);pointer-events:none;
 }
 @keyframes girar{to{transform:rotate(360deg);}}
 
 /* Chave (foto real) em 3D só com CSS. Corpo inteiriço e grosso como a chave real:
-   48 camadas da silhueta formam a lateral arredondada (as de cima, cromadas). Linha do tempo (12 s):
+   40 camadas da silhueta formam o corpo: mais largo e comprido embaixo, a
+   parte de cima menor e recuada como o teto de um 911 (as de cima, cromadas). Linha do tempo (12 s):
    em pé de frente → aperta "abrir" (LED vermelho acende) → volta inteira →
    brilho no brasão → deita como um carro e gira na mesa (LED acende de novo)
    → levanta → repete. */
-.chave-foto{position:relative;width:136px;aspect-ratio:332/824;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:12s;}
+.chave-foto{position:relative;width:116px;aspect-ratio:332/824;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:12s;}
 .cf-flutua,.cf-giro{position:absolute;inset:0;transform-style:preserve-3d;}
 .cf-flutua{animation:cf-flutuar 4s ease-in-out infinite;}
 .cf-giro{animation:cf-girar var(--ciclo) infinite;}
-.cf-camada{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(var(--z)) scale(var(--s));filter:brightness(var(--b)) contrast(1.4);}
+.cf-camada{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(var(--z)) translateY(var(--ty)) scale(var(--sx),var(--sy));filter:brightness(var(--b)) contrast(1.3);}
 .cf-camada.cf-cromo{filter:grayscale(1) brightness(var(--b)) contrast(1.6);}
 .cf-face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;}
 .cf-face img{display:block;width:100%;height:100%;}
-.cf-frente{transform:translateZ(24px) scale(.94);}
-.cf-verso{transform:rotateY(180deg) translateZ(24px) scale(.94);}
+.cf-frente{transform:translateZ(20px) translateY(1.60%) scale(0.880,0.920);}
+.cf-verso{transform:rotateY(180deg) translateZ(20px) scale(0.880,1.000);}
 .cf-brilho{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
   background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat;
   background-size:300% 100%;background-position:120% 0;
   -webkit-mask:var(--img) center/100% 100% no-repeat;mask:var(--img) center/100% 100% no-repeat;
   animation:cf-reflexo var(--ciclo) infinite;}
-.cf-frente .cf-brilho{--img:url(../../shared/chave/frente.webp?v=3);}
+.cf-frente .cf-brilho{--img:url(../../shared/chave/frente.webp?v=4);}
 .cf-verso .cf-brilho{--img:url(../../shared/chave/verso.webp?v=2);}
 /* botão de abrir (1º, logo abaixo do brasão) afunda; a faixa vermelha acima dele é o LED */
 .cf-aperto{position:absolute;left:45.8%;top:34.2%;width:40%;height:17%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;

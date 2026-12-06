@@ -206,45 +206,6 @@
   }
   $('chave-foto').addEventListener('click', abrirCanivete);
 
-  // Modelo 3D da chave (Sketchfab, "Porsche Key - VR-Model" de Monokultur-Studio).
-  // Só com internet e sem economia de dados. A API oficial avisa quando o
-  // modelo está pronto; só então ele aparece no lugar da chave em foto. Se
-  // falhar ou demorar, a foto continua.
-  var SKETCHFAB_UID = '3cd41254078b49e7b12ad62ed9dc9161';
-  function carregarChave3d() {
-    var conexao = navigator.connection || {};
-    if (!navigator.onLine || conexao.saveData) return;
-    var caixa = $('chave-3d');
-    var script = document.createElement('script');
-    script.src = 'https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js';
-    script.async = true;
-    script.onload = function () {
-      if (!window.Sketchfab) return;
-      var iframe = document.createElement('iframe');
-      iframe.title = 'Chave em 3D';
-      iframe.setAttribute('allow', 'autoplay; xr-spatial-tracking');
-      iframe.setAttribute('tabindex', '-1');
-      caixa.appendChild(iframe);
-      var desistir = setTimeout(function () { caixa.innerHTML = ''; }, 25000);
-      new window.Sketchfab(iframe).init(SKETCHFAB_UID, {
-        autostart: 1, preload: 1, autospin: 0.35, camera: 0, transparent: 1, dnt: 1,
-        ui_theme: 'dark', ui_controls: 0, ui_infos: 0, ui_stop: 0, ui_inspector: 0, ui_settings: 0,
-        ui_help: 0, ui_hint: 0, ui_vr: 0, ui_ar: 0, ui_fullscreen: 0, ui_annotations: 0,
-        ui_loading: 0, ui_watermark: 0, ui_watermark_link: 0, ui_color: 'd4af37',
-        success: function (api) {
-          api.addEventListener('viewerready', function () {
-            clearTimeout(desistir);
-            document.querySelector('#screen-home .hero').classList.add('com-3d');
-            $('chave-3d-credito').hidden = false;
-          });
-        },
-        error: function () { clearTimeout(desistir); caixa.innerHTML = ''; },
-      });
-    };
-    document.head.appendChild(script);
-  }
-  window.addEventListener('load', function () { setTimeout(carregarChave3d, 300); });
-
   function atualizarRelogio() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
@@ -974,7 +935,11 @@
   // orçamento; o registro para o cliente é o PDF enviado.
   var KEY_RECIBOS = 'recibos';
   var KEY_RECIBO_DRAFT = 'recibo-rascunho';
-  var FORMAS_RECIBO = ['Pix', 'Dinheiro', 'Débito', 'Crédito', 'Boleto', 'Transferência'];
+  var FORMAS_RECIBO = ['Pix', 'Dinheiro', 'Débito', 'Crédito', 'Boleto'];
+  // Como a forma aparece no PDF ("paga via cartão de crédito").
+  function formaNoRecibo(f) {
+    return f === 'Crédito' ? 'cartão de crédito' : f === 'Pix' ? 'Pix' : String(f || '').toLowerCase();
+  }
   var rec = null;
   try { localStorage.removeItem('recibo-assinatura'); } catch (e) { /* modo privado */ }
 
@@ -1181,7 +1146,7 @@
     var pagador = o.nome ? o.nome + (o.documento ? ', CPF/CNPJ ' + o.documento : '') : '';
     var corpo = (pagador ? 'Recebemos de ' + pagador + ' a' : 'Recebemos a') +
       ' importância de ' + money.format(o.total) + ' (' + valorPorExtenso(o.total) + '), referente a ' +
-      minusculaInicial(o.desc.replace(/[.\s]+$/, '')) + (o.pagamento ? ', paga via ' + o.pagamento.toLowerCase().replace('pix', 'Pix') : '') + '.';
+      minusculaInicial(o.desc.replace(/[.\s]+$/, '')) + (o.pagamento ? ', paga via ' + formaNoRecibo(o.pagamento) : '') + '.';
     var quitacao = 'Para maior clareza, firmamos o presente recibo, dando plena e geral quitação do valor acima.';
     var boxLinhas = P.wrap(corpo, 12, false, R - M - 40).concat(['']).concat(P.wrap(quitacao, 12, false, R - M - 40));
     var boxH = 30 + boxLinhas.length * 18;
@@ -1197,7 +1162,7 @@
       ['Recebido de', pagador || 'Não informado'],
       ['Valor', money.format(o.total) + ' (' + valorPorExtenso(o.total) + ')'],
       ['Referente a', o.desc],
-      ['Forma de pagamento', o.pagamento || 'Não informada'],
+      ['Forma de pagamento', o.pagamento ? formaNoRecibo(o.pagamento).replace(/^./, function (c) { return c.toUpperCase(); }) : 'Não informada'],
       ['Data do pagamento', formatDate(data)],
       ['Recebido por', [emp.razaoSocial || emp.nome, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join(' · ')],
     ];

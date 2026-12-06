@@ -19,11 +19,13 @@ luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
 fáceis de ler) e Orbitron só no relógio, guardadas em `shared/fonts/`
 (funcionam sem internet). Na tela inicial fica a **chave presencial (foto
 real da frente e do verso, com a faixa vermelha do LED acima do botão de
-abrir)** com corpo grosso no formato de carro (mais largo embaixo, parte de cima
-menor como o teto de um 911): fica em pé e
+abrir)** no formato medido de um modelo 3D da chave (espessura, frente abaulada como
+o teto de um 911, faixa cromada mais alta, costas retas): fica em pé e
 gira, o LED acende ao apertar "abrir", o brasão ganha brilho, depois ela deita
 como um carro e gira na mesa. Animação só em CSS (`app/assets/central.css`),
-fotos em `shared/chave/`. O nome da loja fica escrito embaixo e o ícone da
+fotos em `shared/chave/`. As camadas da chave saem de
+`shared/chave/gerador/gera.py` (com o perfil medido em `perfil.json`): para
+mudar o formato, ajuste lá e rode o script, em vez de editar o HTML à mão. O nome da loja fica escrito embaixo e o ícone da
 Central (celular e navegador) é a mesma chave.
 
 Peças comuns em `shared/`:
@@ -55,14 +57,6 @@ Peças comuns em `shared/`:
 A tabela pode ler a **planilha do Google ao vivo**: veja
 `tabelachaveirotimoteo/apps-script/README.md`. Enquanto isso não estiver
 configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
-
-### Chave 3D da abertura
-
-Com internet, a abertura da Central mostra o modelo 3D "Porsche Key - VR-Model"
-(Monokultur-Studio, Sketchfab) girando dentro do anel, pela API oficial de
-embed do Sketchfab (`carregarChave3d` em `app/assets/app.js`). Sem internet,
-com economia de dados ou se o modelo não carregar, fica a chave em foto
-animada só com CSS.
 
 ## Técnico
 

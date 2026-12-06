@@ -40,10 +40,21 @@ def plastico(src,dst,lados=True):
     else: luz=0.35*np.exp(-((xx/W-0.5)/0.5)**2)
     luz=luz*0.6+0.15*np.exp(-((yy/H-0.22)/0.3)**2)
     alvo=ESCURO+(LUZ-ESCURO)*np.clip(luz,0,1)[...,None]
-    # o plástico vira o tom escuro acetinado, guardando os reflexos da foto
-    novo=alvo+np.maximum(rgb-28,0)*0.55
+    # plástico: tom acetinado liso. Da foto fica só o sombreado largo e os
+    # detalhes fortes (vincos, emendas, reflexos); os borrões de JPEG somem.
+    largo=np.asarray(Image.fromarray(rgb.clip(0,255).astype('uint8')).filter(ImageFilter.GaussianBlur(10))).astype(float)
+    fino=rgb-np.asarray(Image.fromarray(rgb.clip(0,255).astype('uint8')).filter(ImageFilter.GaussianBlur(2.5))).astype(float)
+    fl=fino.mean(-1,keepdims=True)
+    forte=np.clip((np.abs(fl)-5)/10,0,1)              # só vincos de verdade
+    novo=alvo+np.clip(largo-30,-8,40)*0.35+fl*forte*0.9
     novo=rgb+(novo-rgb)*peso[...,None]
-    rng=np.random.default_rng(1); novo+=(rng.normal(0,1.2,(H,W))*peso)[...,None]
+    # grão bem fino de plástico (suavizado, não vira pixel)
+    rng=np.random.default_rng(1)
+    g=np.asarray(Image.fromarray((128+rng.normal(0,18,(H,W))).clip(0,255).astype('uint8')).filter(ImageFilter.GaussianBlur(0.7))).astype(float)-128
+    novo+=(g*0.12*peso)[...,None]
+    # borda: os pixels semitransparentes ficam no tom do plástico (sem halo claro)
+    meio=((al>0)&(al<250))[...,None]
+    novo=np.where(meio,np.minimum(novo,alvo+6),novo)
     Image.fromarray(np.dstack([novo,al]).clip(0,255).astype('uint8'),'RGBA').save(os.path.join(PASTA,dst),'WEBP',quality=90,method=6)
     return al
 
@@ -51,5 +62,6 @@ al=plastico('frente.webp','frente-p.webp')
 plastico('verso.webp','verso-p.webp',lados=False)
 yy,xx=np.mgrid[0:H,0:W]; borda=np.abs(xx/W-0.5)*2
 g=18-8*borda**2+2*np.exp(-((yy/H-0.3)/0.4)**2)   # bordas bem escuras: some a emenda das camadas
-Image.fromarray(np.dstack([g,g+1,g+4,al]).clip(0,255).astype('uint8'),'RGBA').save(os.path.join(PASTA,'corpo.webp'),'WEBP',quality=88,method=6)
+alc=np.asarray(Image.fromarray(al.astype('uint8')).filter(ImageFilter.MinFilter(21)).filter(ImageFilter.GaussianBlur(1)))  # recolhida: fica por dentro da casca
+Image.fromarray(np.dstack([g,g+1,g+4,alc]).clip(0,255).astype('uint8'),'RGBA').save(os.path.join(PASTA,'corpo.webp'),'WEBP',quality=88,method=6)
 print('ok')

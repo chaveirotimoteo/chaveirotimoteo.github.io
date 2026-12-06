@@ -30,13 +30,13 @@ body.is-home::after{background:
 
 /* Chave (foto real) em 3D só com CSS. Corpo inteiriço e grosso como a chave real:
    40 camadas da silhueta formam o corpo: mais largo e comprido embaixo, a
-   parte de cima menor e recuada como o teto de um 911 (as de cima, cromadas). Linha do tempo (12 s):
+   parte de cima menor e recuada como o teto de um 911 (as de cima, cromadas). Linha do tempo (18 s):
    em pé de frente → aperta "abrir" (LED vermelho acende) → volta inteira →
    brilho no brasão → deita como um carro e gira na mesa (LED acende de novo)
    → levanta → repete. */
-.chave-foto{position:relative;width:116px;aspect-ratio:332/824;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:12s;}
+.chave-foto{position:relative;width:116px;aspect-ratio:332/824;margin:14px auto 22px;perspective:1000px;cursor:pointer;-webkit-tap-highlight-color:transparent;--ciclo:18s;}
 .cf-flutua,.cf-giro{position:absolute;inset:0;transform-style:preserve-3d;}
-.cf-flutua{animation:cf-flutuar 4s ease-in-out infinite;}
+.cf-flutua{animation:cf-flutuar 5s ease-in-out infinite;}
 .cf-giro{animation:cf-girar var(--ciclo) infinite;}
 /* Cada camada e cada tira é um elemento do tamanho exato do seu pedaço
    (--x/--y/--w/--h, em px da chave de 116 x 288), com a foto deslocada por
@@ -45,26 +45,28 @@ body.is-home::after{background:
 .cf-c,.cf-p,.cf-fx{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);}
 /* Contorno transparente: faz o navegador suavizar a borda das peças em 3D. */
 .cf-p{outline:1px solid transparent;}
-/* Corpo: pilha de camadas com a silhueta em plástico (corpo.webp). */
+/* Miolo: poucas camadas recolhidas (corpo.webp), só preenchem por dentro da casca. */
 .cf-c{transform:translateZ(var(--z));
-  background:url(../../shared/chave/corpo.webp?v=3) no-repeat;background-size:116px 288px;
+  background:url(../../shared/chave/corpo.webp?v=4) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-/* Laterais: placas em pé (rotateY 90°) no contorno da chave, giradas
-   (rotateZ) para seguir a curva. O degradê é o plástico, mais claro em cima, na altura real da
-   chave (igual em todas as placas, para não formar blocos). */
-.cf-l{position:absolute;transform:translateZ(var(--z)) rotateZ(var(--r)) rotateY(90deg);
+/* Laterais: casca lisa de placas em pé (rotateY 90°) no contorno exato da
+   foto, giradas (rotateZ) para seguir a curva e inclinadas (skewX) para
+   acompanhar a altura da frente e das costas: perfil sem degraus. Sem
+   clip-path (o navegador ignora em planos 3D que se cruzam). O degradê é o
+   plástico, mais claro em cima, na altura real da chave. */
+.cf-l{position:absolute;transform:translateZ(var(--z)) rotateZ(var(--r)) rotateY(90deg) skewX(var(--k,0deg));
   background:linear-gradient(to right,#1f2024,#111214 30%,#0b0c0e 70%,#08090a) no-repeat;background-size:67px 100%;background-position:var(--gx) 0;outline:1px solid transparent;}
 /* Superfície: tiras da foto na altura e inclinação do perfil; os painéis
    dos lados também inclinam para fora (rotateY). O scale compensa as
    inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:
    pesam muito no iPhone. */
 .cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
-.cf-p{background:url(../../shared/chave/frente-p.webp?v=2) no-repeat;background-size:116px 288px;
+.cf-p{background:url(../../shared/chave/frente-p.webp?v=3) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=2);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=3);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
 /* Reflexo que passa pela faixa (só onde a foto é opaca, para não vazar). */
 .cf-p.cf-brilho{
-  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=2) no-repeat;
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=3) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
   background-position:calc(-278.4px - var(--x)) calc(-1 * var(--y)),calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}

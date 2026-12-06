@@ -47,13 +47,13 @@ body.is-home::after{background:
 .cf-p{outline:1px solid transparent;}
 /* Corpo: pilha de camadas com a silhueta em plástico (corpo.webp). */
 .cf-c{transform:translateZ(var(--z));
-  background:url(../../shared/chave/corpo.webp?v=2) no-repeat;background-size:116px 288px;
+  background:url(../../shared/chave/corpo.webp?v=3) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
 /* Laterais: placas em pé (rotateY 90°) no contorno da chave, giradas
    (rotateZ) para seguir a curva. O degradê é o plástico, mais claro em cima, na altura real da
    chave (igual em todas as placas, para não formar blocos). */
 .cf-l{position:absolute;transform:translateZ(var(--z)) rotateZ(var(--r)) rotateY(90deg);
-  background:linear-gradient(to right,#2c2d32,#1a1b1e 35%,#0e0f11 75%,#08090a) no-repeat;background-size:67px 100%;background-position:var(--gx) 0;outline:1px solid transparent;}
+  background:linear-gradient(to right,#1f2024,#111214 30%,#0b0c0e 70%,#08090a) no-repeat;background-size:67px 100%;background-position:var(--gx) 0;outline:1px solid transparent;}
 /* Superfície: tiras da foto na altura e inclinação do perfil; os painéis
    dos lados também inclinam para fora (rotateY). O scale compensa as
    inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:

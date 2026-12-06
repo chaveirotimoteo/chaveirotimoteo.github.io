@@ -1,4 +1,4 @@
-const CACHE = 'socorro-v7';
+const CACHE = 'socorro-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const ASSETS = [
   '../shared/fonts/exo-2-latin-800-normal.woff2',
   '../shared/fonts/orbitron-latin-800-normal.woff2',
   '../shared/veiculo.js?v=1',
-  '../shared/reportar.js?v=1',
+  '../shared/reportar.js?v=2',
 ];
 
 self.addEventListener('install', (e) => {

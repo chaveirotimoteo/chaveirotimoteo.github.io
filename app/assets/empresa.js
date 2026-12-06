@@ -14,6 +14,7 @@ window.EMPRESA_PADRAO = {
   razaoSocial: 'G Timoteo Chaveiro',
   telefone: '(19) 98126-2585',
   endereco: "Av. da Amizade, 2311 — Jd. Europa, Santa Bárbara d'Oeste/SP",
+  cidade: "Santa Bárbara d'Oeste/SP", // local que aparece no recibo
   cnpj: '11.712.950/0001-65',
   instagram: '',     // ex: @chaveirotimoteo
   pix: '',           // chave Pix, se quiser que apareça no orçamento

@@ -63,6 +63,17 @@ KD-X2/KD-X4, **Mini VVDi**, **KM100 Autel**, **Tank 2M2**), cada um abre a
 planilha da máquina no Google Planilhas. Os links ficam em `app/index.html`
 (seção `screen-tecnico`) e as fotos das máquinas em `app/img/tecnico/`.
 
+## Recibo digital
+
+Ícone **Recibo digital** na tela inicial, parecido com o orçamento, para um
+valor só: valor (sai também por extenso), a que se refere, forma de
+pagamento e data; nome, CPF/CNPJ e WhatsApp do cliente são opcionais. Gera o
+PDF no próprio celular, com o cabeçalho da empresa, o texto de quitação,
+cidade e data e a razão social com CNPJ de quem recebeu, e envia pelo
+WhatsApp como o orçamento. Os recibos emitidos ficam listados no aparelho,
+para reenviar ou excluir. A cidade do recibo vem de `cidade` em
+`app/assets/empresa.js`.
+
 ## Instalar no celular
 
 Abra o site no Chrome (Android) ou no Safari (iPhone) e use **Adicionar à

@@ -151,6 +151,7 @@
     orcamento: { el: 'screen-orcamento', titulo: 'Orçamento', tagline: 'Novo orçamento' },
     orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
     tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Tabelas das máquinas' },
+    recibo: { el: 'screen-recibo', titulo: 'Recibo', tagline: 'Recibo digital' },
   };
   var veioDoInicio = false;
   var rotaAtual = null;
@@ -175,6 +176,7 @@
     if (name === '') renderHome();
     if (name === 'orcamento') openOrcamento();
     if (name === 'orcamentos') renderHistorico();
+    if (name === 'recibo') openRecibo();
   }
 
   $('back-btn').addEventListener('click', function () {
@@ -575,6 +577,7 @@
     setStatus($('o-status'), 'Gerando o PDF...', 'info');
     gerarPdf(registro).then(function (blob) {
       var hist = loadJson(KEY_HIST, []);
+      registro.tipo = 'orcamento';
       hist.unshift(registro);
       saveJson(KEY_HIST, hist.slice(0, MAX_HIST));
       localStorage.removeItem(KEY_DRAFT);
@@ -599,6 +602,7 @@
   }
 
   function nomeArquivo(o) {
+    if (o.tipo === 'recibo') return 'Recibo-' + o.numero + (o.nome ? '-' + slug(o.nome) : '') + '.pdf';
     return 'Orcamento-' + o.numero + '-' + slug(o.nome) + '.pdf';
   }
 
@@ -609,24 +613,28 @@
     var file = null;
     try { file = new File([blob], nome, { type: 'application/pdf' }); } catch (e) { file = null; }
     var podeCompartilhar = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-    var texto = mensagemWhats(o);
+    var recibo = o.tipo === 'recibo';
+    var texto = recibo ? mensagemRecibo(o) : mensagemWhats(o);
+    $('modal-enviar').querySelector('h2').textContent = recibo ? 'Recibo pronto' : 'Orçamento pronto';
 
     if (urlAtual) URL.revokeObjectURL(urlAtual);
     urlAtual = URL.createObjectURL(blob);
 
+    // Sem WhatsApp (o recibo permite): o WhatsApp abre para escolher a conversa.
     var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
+    var meta = [o.nome || (recibo ? 'Sem nome do cliente' : ''), o.whats ? formatPhone(o.whats) : ''].filter(Boolean);
     var body = $('enviar-body');
     body.innerHTML =
       '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
         '<div class="pdf-name">' + escapeHtml(nome) + '</div>' +
-        '<div class="pdf-meta">' + escapeHtml(o.nome) + ' · ' + escapeHtml(formatPhone(o.whats)) + ' · <b>' + money.format(o.total) + '</b></div>' +
+        '<div class="pdf-meta">' + escapeHtml(meta.join(' · ')) + ' · <b>' + money.format(o.total) + '</b></div>' +
       '</div></div>' +
       '<div class="msg-previa">' + escapeHtml(texto).replace(/\n/g, '<br>') + '</div>' +
       (podeCompartilhar
         ? '<button class="btn whats" id="env-share" type="button">Enviar PDF no WhatsApp</button>' +
           '<p class="hint">Escolha o WhatsApp e a conversa do cliente: o PDF vai junto com a mensagem acima.</p>' +
           '<p class="hint">O cliente não aparece na lista (número novo)? Toque em <b>Abrir conversa</b> primeiro e depois em <b>Enviar PDF</b>: a conversa dele fica no topo.</p>' +
-          '<a class="btn secondary" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa com o cliente</a>'
+          (o.whats ? '<a class="btn secondary" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa com o cliente</a>' : '')
         : '<a class="btn whats" id="env-wa" href="' + wa + '" target="_blank" rel="noopener">Abrir conversa no WhatsApp</a>' +
           '<p class="hint">Neste aparelho o PDF não vai direto pelo WhatsApp: baixe abaixo e anexe na conversa (clipe › Documento).</p>') +
       '<div class="btn-row two">' +
@@ -637,7 +645,7 @@
 
     if (podeCompartilhar) {
       $('env-share').addEventListener('click', function () {
-        navigator.share({ files: [file], text: texto, title: 'Orçamento ' + o.numero }).catch(function (err) {
+        navigator.share({ files: [file], text: texto, title: (recibo ? 'Recibo ' : 'Orçamento ') + o.numero }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
           // Alguns aparelhos recusam arquivo + texto juntos: tenta só o PDF.
           return navigator.share({ files: [file] }).catch(function (err2) {
@@ -700,18 +708,11 @@
     });
   }
 
-  function montarPdf(o, emp, logo) {
+  // Faixa preta do topo, igual no orçamento e no recibo: logo, contatos da
+  // empresa à esquerda; título, número e datas à direita.
+  function cabecalhoPdf(doc, emp, logo, titulo, direita) {
     var P = window.MiniPDF;
-    var doc = new P.Doc();
-    var W = doc.width, H = doc.height;
-    var M = 40;               // margem
-    var R = W - M;            // borda direita
-    var GOLD = '#d4af37', GOLD_DARK = '#9c7c1c', INK = '#1a1a1a', GRAY = '#666666', LIGHT = '#f5f3ec';
-    var FOOT = 72;            // espaço reservado ao rodapé
-    var emissao = new Date(o.criadoEm);
-    var validade = addDays(emissao, Number(o.validadeDias) || 7);
-
-    // --- Cabeçalho ---
+    var W = doc.width, M = 40, R = W - M, GOLD = '#d4af37';
     doc.rect(0, 0, W, 122, '#0a0a0b');
     doc.rect(0, 122, W, 4, GOLD);
     var contatos = [
@@ -736,7 +737,7 @@
       if (emp.slogan) doc.text(emp.slogan, tx, 72, { size: 9.5, color: '#c9c9c0' });
       cy = 87;
     }
-    // Não pode invadir o bloco "ORÇAMENTO / datas" da direita.
+    // Não pode invadir o bloco do título, à direita.
     var maxW = R - 100 - tx;
     var linhasContato = [];
     contatos.forEach(function (c) { linhasContato = linhasContato.concat(P.wrap(c, 8.5, false, maxW)); });
@@ -744,10 +745,30 @@
       doc.text(c, tx, cy + i * 11, { size: 8.5, color: '#a5a59d' });
     });
 
-    doc.text('ORÇAMENTO', R, 50, { size: 17, bold: true, color: '#ffffff', align: 'right' });
-    doc.text('Nº ' + o.numero, R, 66, { size: 10, bold: true, color: GOLD, align: 'right' });
-    doc.text('Emitido em ' + formatDate(emissao), R, 82, { size: 8.5, color: '#c9c9c0', align: 'right' });
-    doc.text('Válido até ' + formatDate(validade), R, 95, { size: 8.5, color: '#c9c9c0', align: 'right' });
+    doc.text(titulo, R, 50, { size: 17, bold: true, color: '#ffffff', align: 'right' });
+    (direita || []).forEach(function (t, i) {
+      if (i === 0) doc.text(t, R, 66, { size: 10, bold: true, color: GOLD, align: 'right' });
+      else doc.text(t, R, 69 + i * 13, { size: 8.5, color: '#c9c9c0', align: 'right' });
+    });
+  }
+
+  function montarPdf(o, emp, logo) {
+    var P = window.MiniPDF;
+    var doc = new P.Doc();
+    var W = doc.width, H = doc.height;
+    var M = 40;               // margem
+    var R = W - M;            // borda direita
+    var GOLD = '#d4af37', GOLD_DARK = '#9c7c1c', INK = '#1a1a1a', GRAY = '#666666', LIGHT = '#f5f3ec';
+    var FOOT = 72;            // espaço reservado ao rodapé
+    var emissao = new Date(o.criadoEm);
+    var validade = addDays(emissao, Number(o.validadeDias) || 7);
+
+    // --- Cabeçalho ---
+    cabecalhoPdf(doc, emp, logo, 'ORÇAMENTO', [
+      'Nº ' + o.numero,
+      'Emitido em ' + formatDate(emissao),
+      'Válido até ' + formatDate(validade),
+    ]);
 
     var y = 150;
 
@@ -905,6 +926,312 @@
     }
 
     return doc.output();
+  }
+
+  // ===== Recibo digital =====
+  // Recibo de pagamento (Código Civil, art. 320): quem pagou (opcional aqui),
+  // o valor em número e por extenso, a que se refere, a data e o lugar, e a
+  // identificação de quem recebeu (sem assinatura, a pedido). Feito e guardado só neste aparelho, como o
+  // orçamento; o registro para o cliente é o PDF enviado.
+  var KEY_RECIBOS = 'recibos';
+  var KEY_RECIBO_DRAFT = 'recibo-rascunho';
+  var FORMAS_RECIBO = ['Pix', 'Dinheiro', 'Débito', 'Crédito', 'Boleto', 'Transferência'];
+  var rec = null;
+  try { localStorage.removeItem('recibo-assinatura'); } catch (e) { /* modo privado */ }
+
+  function hojeIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  // "2026-12-06" → Date ao meio-dia local (sem escorregar de dia pelo fuso).
+  function dataDoIso(iso) {
+    var p = String(iso || '').split('-').map(Number);
+    return p.length === 3 && p[0] ? new Date(p[0], p[1] - 1, p[2], 12) : new Date();
+  }
+
+  function novoRecibo() {
+    return { nome: '', documento: '', whats: '', valor: 0, desc: '', pagamento: '', data: hojeIso() };
+  }
+
+  // ----- Valor por extenso -----
+  var UNID = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze',
+    'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+  var DEZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+  var CEM = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+
+  function ate999(n) {
+    if (n === 100) return 'cem';
+    var partes = [], c = Math.floor(n / 100), r = n % 100;
+    if (c) partes.push(CEM[c]);
+    if (r && r < 20) partes.push(UNID[r]);
+    else if (r) partes.push(DEZ[Math.floor(r / 10)] + (r % 10 ? ' e ' + UNID[r % 10] : ''));
+    return partes.join(' e ');
+  }
+
+  function inteiroPorExtenso(n) {
+    if (!n) return 'zero';
+    var grupos = [
+      [Math.floor(n / 1e6) % 1000, 'um milhão', ' milhões'],
+      [Math.floor(n / 1000) % 1000, 'mil', ' mil'],
+      [n % 1000, null, ''],
+    ].filter(function (g) { return g[0]; });
+    return grupos.map(function (g, i) {
+      var txt = g[0] === 1 && g[1] ? g[1] : ate999(g[0]) + g[2];
+      // "mil e duzentos", "mil e cinquenta", mas "mil duzentos e cinquenta".
+      if (i > 0 && i === grupos.length - 1 && (g[0] < 100 || g[0] % 100 === 0)) return 'e ' + txt;
+      return txt;
+    }).join(' ');
+  }
+
+  function valorPorExtenso(v) {
+    var cent = Math.round((Number(v) || 0) * 100);
+    var reais = Math.floor(cent / 100), c = cent % 100, partes = [];
+    if (reais) {
+      var r = inteiroPorExtenso(reais);
+      var de = reais % 1e6 === 0 ? ' de' : '';
+      partes.push(r + de + (reais === 1 ? ' real' : ' reais'));
+    }
+    if (c) partes.push(inteiroPorExtenso(c) + (c === 1 ? ' centavo' : ' centavos'));
+    return partes.join(' e ') || 'zero real';
+  }
+
+  // ----- Formulário -----
+  function openRecibo() {
+    rec = Object.assign(novoRecibo(), loadJson(KEY_RECIBO_DRAFT, null) || {});
+    if (!rec.data) rec.data = hojeIso();
+    $('r-nome').value = rec.nome;
+    $('r-doc').value = rec.documento;
+    $('r-whats').value = rec.whats;
+    $('r-valor').value = moneyInput(rec.valor);
+    $('r-desc').value = rec.desc;
+    $('r-data').value = rec.data;
+    renderPagamentoRecibo();
+    atualizarExtenso();
+    setStatus($('r-status'), '');
+    renderRecibos();
+  }
+
+  function salvarRecibo() { saveJson(KEY_RECIBO_DRAFT, rec); }
+
+  var CAMPOS_RECIBO = { 'r-nome': 'nome', 'r-doc': 'documento', 'r-whats': 'whats', 'r-desc': 'desc', 'r-data': 'data' };
+  Object.keys(CAMPOS_RECIBO).forEach(function (id) {
+    $(id).addEventListener('input', function () { rec[CAMPOS_RECIBO[id]] = $(id).value; salvarRecibo(); });
+  });
+  ['r-valor', 'r-desc', 'r-whats'].forEach(function (id) {
+    $(id).addEventListener('input', function () { setStatus($('r-status'), ''); });
+  });
+  $('r-valor').addEventListener('input', function () {
+    rec.valor = parseMoney($('r-valor').value);
+    atualizarExtenso();
+    salvarRecibo();
+  });
+  $('r-whats').addEventListener('blur', function () {
+    if (whatsNumber($('r-whats').value)) { $('r-whats').value = formatPhone($('r-whats').value); rec.whats = $('r-whats').value; salvarRecibo(); }
+  });
+
+  function atualizarExtenso() {
+    $('r-extenso').textContent = rec.valor > 0 ? '(' + valorPorExtenso(rec.valor) + ')' : '';
+  }
+
+  function renderPagamentoRecibo() {
+    $('r-pagamento').innerHTML = FORMAS_RECIBO.map(function (f) {
+      return '<button type="button" data-value="' + escapeHtml(f) + '"' + (rec.pagamento === f ? ' class="active"' : '') + '>' + escapeHtml(f) + '</button>';
+    }).join('');
+  }
+  // Uma forma só; tocar de novo desmarca (é opcional).
+  $('r-pagamento').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    rec.pagamento = rec.pagamento === b.dataset.value ? '' : b.dataset.value;
+    renderPagamentoRecibo();
+    salvarRecibo();
+  });
+
+  // ----- Gerar -----
+  function novoNumeroRecibo(d) {
+    var p = function (n) { return ('0' + n).slice(-2); };
+    var base = 'R' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+    var usados = loadJson(KEY_RECIBOS, []).map(function (o) { return o.numero; });
+    var numero = base, n = 2;
+    while (usados.indexOf(numero) >= 0) numero = base + '-' + n++;
+    return numero;
+  }
+
+  function validarRecibo(o) {
+    if (!(Number(o.valor) > 0)) return 'Informe o valor recebido.';
+    if (!o.desc.trim()) return 'Informe a que se refere o pagamento (descrição).';
+    if (o.whats.trim() && !whatsNumber(o.whats)) return 'WhatsApp incompleto: use DDD, ex.: (19) 99999-9999, ou deixe em branco.';
+    if (!o.data) return 'Informe a data do pagamento.';
+    return '';
+  }
+
+  $('r-gerar').addEventListener('click', function () {
+    var erro = validarRecibo(rec);
+    if (erro) return setStatus($('r-status'), erro, 'err');
+    var agora = new Date();
+    var registro = JSON.parse(JSON.stringify(rec));
+    ['nome', 'documento', 'whats', 'desc'].forEach(function (k) { registro[k] = String(registro[k] || '').trim(); });
+    registro.tipo = 'recibo';
+    registro.id = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+    registro.numero = novoNumeroRecibo(agora);
+    registro.criadoEm = agora.toISOString();
+    registro.total = Math.round(Number(registro.valor) * 100) / 100;
+
+    $('r-gerar').disabled = true;
+    setStatus($('r-status'), 'Gerando o PDF...', 'info');
+    gerarPdfRecibo(registro).then(function (blob) {
+      var lista = loadJson(KEY_RECIBOS, []);
+      lista.unshift(registro);
+      saveJson(KEY_RECIBOS, lista.slice(0, MAX_HIST));
+      localStorage.removeItem(KEY_RECIBO_DRAFT);
+      openRecibo();
+      abrirEnvio(registro, blob);
+    }).catch(function (err) {
+      setStatus($('r-status'), 'Não foi possível gerar o PDF: ' + (err && err.message ? err.message : err), 'err');
+    }).then(function () {
+      $('r-gerar').disabled = false;
+    });
+  });
+
+  function mensagemRecibo(o) {
+    var emp = empresa();
+    return (o.nome ? 'Olá, ' + firstName(o.nome) + '! ' : 'Olá! ') + 'Aqui é da ' + (emp.nome || 'Chaveiro Timóteo') + '.\n' +
+      'Segue o recibo nº ' + o.numero + ' do pagamento de ' + money.format(o.total) + '.\n' +
+      'Obrigado pela preferência!';
+  }
+
+  function gerarPdfRecibo(o) {
+    return carregarLogo().then(function (logo) { return montarRecibo(o, empresa(), logo); });
+  }
+
+  // Cidade para "Santa Bárbara d'Oeste/SP, 6 de dezembro de 2026".
+  function cidadeEmpresa(emp) {
+    if (emp.cidade) return emp.cidade;
+    var partes = String(emp.endereco || '').split(/[,—-]\s*/);
+    return (partes[partes.length - 1] || '').trim();
+  }
+
+  function dataPorExtenso(d) {
+    return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  // "Cópia de chave" → "cópia de chave" no meio da frase (siglas ficam).
+  function minusculaInicial(t) {
+    return /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+  }
+
+  function montarRecibo(o, emp, logo) {
+    var P = window.MiniPDF;
+    var doc = new P.Doc();
+    var W = doc.width, H = doc.height, M = 40, R = W - M;
+    var GOLD = '#d4af37', GOLD_DARK = '#9c7c1c', INK = '#1a1a1a', GRAY = '#666666', LIGHT = '#f5f3ec';
+    var data = dataDoIso(o.data);
+
+    cabecalhoPdf(doc, emp, logo, 'RECIBO', ['Nº ' + o.numero, 'Emitido em ' + formatDate(o.criadoEm)]);
+
+    // --- Valor em destaque ---
+    var y = 158;
+    doc.text('RECIBO DE PAGAMENTO', M, y, { size: 13, bold: true, color: INK });
+    doc.rect(R - 190, y - 24, 190, 40, '#0a0a0b');
+    doc.text('VALOR', R - 178, y + 1, { size: 9, bold: true, color: GOLD });
+    doc.text(money.format(o.total), R - 12, y + 2, { size: 16, bold: true, color: '#ffffff', align: 'right' });
+    y += 42;
+
+    // --- Texto do recibo ---
+    var pagador = o.nome ? o.nome + (o.documento ? ', CPF/CNPJ ' + o.documento : '') : '';
+    var corpo = (pagador ? 'Recebemos de ' + pagador + ' a' : 'Recebemos a') +
+      ' importância de ' + money.format(o.total) + ' (' + valorPorExtenso(o.total) + '), referente a ' +
+      minusculaInicial(o.desc.replace(/[.\s]+$/, '')) + (o.pagamento ? ', paga via ' + o.pagamento.toLowerCase().replace('pix', 'Pix') : '') + '.';
+    var quitacao = 'Para maior clareza, firmamos o presente recibo, dando plena e geral quitação do valor acima.';
+    var boxLinhas = P.wrap(corpo, 12, false, R - M - 40).concat(['']).concat(P.wrap(quitacao, 12, false, R - M - 40));
+    var boxH = 30 + boxLinhas.length * 18;
+    doc.rect(M, y, R - M, boxH, LIGHT);
+    doc.rect(M, y, 3, boxH, GOLD);
+    boxLinhas.forEach(function (ln, i) { doc.text(ln, M + 20, y + 28 + i * 18, { size: 12, color: INK }); });
+    y += boxH + 30;
+
+    // --- Detalhes ---
+    doc.text('DETALHES', M, y, { size: 8, bold: true, color: GOLD_DARK });
+    y += 18;
+    var det = [
+      ['Recebido de', pagador || 'Não informado'],
+      ['Valor', money.format(o.total) + ' (' + valorPorExtenso(o.total) + ')'],
+      ['Referente a', o.desc],
+      ['Forma de pagamento', o.pagamento || 'Não informada'],
+      ['Data do pagamento', formatDate(data)],
+      ['Recebido por', [emp.razaoSocial || emp.nome, emp.cnpj ? 'CNPJ ' + emp.cnpj : ''].filter(Boolean).join(' · ')],
+    ];
+    det.forEach(function (d) {
+      var linhas = P.wrap(d[1], 10, false, R - M - 130).slice(0, 6);
+      doc.text(d[0], M, y, { size: 9, bold: true, color: GRAY });
+      linhas.forEach(function (ln, i) { doc.text(ln, M + 130, y + i * 13, { size: 10, color: INK }); });
+      var fim = y + (linhas.length - 1) * 13 + 6;
+      doc.line(M, fim, R, fim, '#e2e0d8', 0.5);
+      y = fim + 15;
+    });
+
+    // --- Local, data e quem emite ---
+    y = Math.max(y + 34, 560);
+    var cidade = cidadeEmpresa(emp);
+    doc.text((cidade ? cidade + ', ' : '') + dataPorExtenso(data) + '.', W / 2, y, { size: 11, color: INK, align: 'center' });
+    var sy = y + 40;
+    doc.text(emp.razaoSocial || emp.nome || '', W / 2, sy, { size: 11, bold: true, color: INK, align: 'center' });
+    if (emp.cnpj) doc.text('CNPJ ' + emp.cnpj, W / 2, sy + 14, { size: 9.5, color: GRAY, align: 'center' });
+    if (emp.telefone) doc.text('WhatsApp ' + emp.telefone, W / 2, sy + 27, { size: 9.5, color: GRAY, align: 'center' });
+
+    // --- Rodapé ---
+    var fy = H - 46;
+    doc.line(M, fy, R, fy, GOLD, 1);
+    doc.text('Este recibo comprova o pagamento do valor descrito acima.', W / 2, fy + 14, { size: 8, color: GRAY, align: 'center' });
+    doc.text([emp.nome, emp.telefone].filter(Boolean).join(' · '), M, H - 14, { size: 7.5, color: '#999999' });
+    doc.text('Recibo ' + o.numero, R, H - 14, { size: 7.5, color: '#999999', align: 'right' });
+
+    return doc.output();
+  }
+
+  // ----- Recibos emitidos (neste aparelho) -----
+  function renderRecibos() {
+    var lista = loadJson(KEY_RECIBOS, []);
+    var wrap = $('r-lista');
+    $('r-lista-titulo').hidden = !lista.length;
+    wrap.innerHTML = '';
+    lista.slice(0, 30).forEach(function (o) {
+      var el = document.createElement('div');
+      el.className = 'orc-card';
+      el.innerHTML =
+        '<div class="top"><span class="nome">' + escapeHtml(o.nome || 'Sem nome') + '</span><span class="valor">' + money.format(o.total) + '</span></div>' +
+        '<div class="meta">Nº ' + escapeHtml(o.numero) + ' · ' + escapeHtml(formatDate(dataDoIso(o.data))) + (o.pagamento ? ' · ' + escapeHtml(o.pagamento) : '') + '</div>' +
+        '<div class="resumo">' + escapeHtml(o.desc) + '</div>';
+      el.addEventListener('click', function () { abrirRecibo(o); });
+      wrap.appendChild(el);
+    });
+  }
+
+  function abrirRecibo(o) {
+    $('modal-enviar').querySelector('h2').textContent = 'Recibo ' + o.numero;
+    $('enviar-body').innerHTML =
+      '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
+        '<div class="pdf-name">' + escapeHtml(o.nome || 'Sem nome do cliente') + '</div>' +
+        '<div class="pdf-meta">' + escapeHtml(formatDate(dataDoIso(o.data))) + ' · <b>' + money.format(o.total) + '</b></div>' +
+      '</div></div>' +
+      '<div class="btn-row">' +
+        '<button class="btn" id="r-reenviar" type="button">Reenviar (gerar o PDF de novo)</button>' +
+        '<button class="btn secondary" id="r-excluir" type="button" style="color:var(--danger)">Excluir da lista</button>' +
+      '</div><div id="env-status"></div>';
+    $('r-reenviar').addEventListener('click', function () {
+      setStatus($('env-status'), 'Gerando o PDF...', 'info');
+      gerarPdfRecibo(o).then(function (blob) { abrirEnvio(o, blob); }).catch(function (err) {
+        setStatus($('env-status'), 'Erro ao gerar o PDF: ' + err.message, 'err');
+      });
+    });
+    $('r-excluir').addEventListener('click', function () {
+      if (!confirm('Excluir o recibo nº ' + o.numero + ' da lista deste aparelho?')) return;
+      saveJson(KEY_RECIBOS, loadJson(KEY_RECIBOS, []).filter(function (x) { return x.id !== o.id; }));
+      closeModal($('modal-enviar'));
+      renderRecibos();
+    });
+    openModal($('modal-enviar'));
   }
 
   // ===== Histórico =====

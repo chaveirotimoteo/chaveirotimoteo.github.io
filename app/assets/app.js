@@ -209,7 +209,7 @@
   // A chave só aparece e começa a animar quando as fotos já estão prontas;
   // antes, o LED piscava com a chave ainda carregando. Limite de 4 s.
   (function () {
-    var fotos = ['../shared/chave/frente-p.webp?v=1', '../shared/chave/verso-p.webp?v=1', '../shared/chave/corpo.webp'];
+    var fotos = ['../shared/chave/frente-p.webp?v=2', '../shared/chave/verso-p.webp?v=2', '../shared/chave/corpo.webp?v=2'];
     var pronta = false;
     function mostrar() {
       if (pronta) return;

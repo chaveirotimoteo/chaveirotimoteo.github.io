@@ -28,7 +28,7 @@ lo=lambda u: float(np.interp(u,u0,lo0))
 
 WPX=116; L=116*824/332          # chave na tela (px)
 T=round(0.234*L)                # espessura: 23,4% do comprimento (modelo)
-BAND=(18.0,75.0)                # faixa cromada no x da foto (%)
+BAND=(14.5,78.5)                # faixa cromada no x da foto (%), com folga: a borda da peça cai no plástico preto, onde o serrilhado não aparece
 DESCE=0.2                       # quanto os lados descem em relação à faixa (fração de T)
 # arredondado das costas (vista da ponta): largura x altura, só embaixo
 WB=[(0,.55),(.05,.85),(.1,.94),(.2,.99),(.3,1),(1,1)]
@@ -59,7 +59,16 @@ def camada(h,cond,l,r,cor):
     if Hd<1: return
     html.append(f'<i class="cf-c" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(z(h))}px"></i>')
 
-# --- corpo: preto liso. Camadas inteiras até a borda de baixo dos painéis,
+def camada(h,cond,l,r,cor):
+    ok=[u for u in us if cond(u)]
+    if not ok: return
+    ua,ub=min(ok),max(ok)
+    X=l/100*WPX; Wd=(100-l-r)/100*WPX
+    Y=ycss(ub)/100*L; Hd=(ycss(ua)-ycss(ub))/100*L
+    if Hd<1: return
+    html.append(f'<i class="cf-c" style="--x:{f(X)}px;--y:{f(Y)}px;--w:{f(Wd)}px;--h:{f(Hd)}px;--z:{f(z(h))}px"></i>')
+
+# --- corpo: pilha de camadas em plástico (corpo.webp). Camadas inteiras até a borda de baixo dos painéis,
 #     e um miolo da largura da faixa até a faixa. ---
 STEP=3.2
 n=int(T/STEP)
@@ -70,6 +79,36 @@ for i in range(n):
     camada(h,lambda u:loPL(u)+EPS<=h<=hiPL(u)-desPL(u)-EPS,m,m,cor)
     if h>0.3:
         camada(h,lambda u:hiPL(u)-desPL(u)-EPS<h<=hiPL(u)-EPS and h>=loPL(u)+EPS,BAND[0]+2,100-BAND[1]+2,cor)
+
+# --- laterais: placas em pé que seguem o contorno da foto, da borda das costas
+#     até a borda de baixo dos painéis da frente. Fecham a "casca" da chave:
+#     lisas de lado (a pilha de camadas antiga ficava listrada de perfil). ---
+segs=[0,.006,.018,.035,.06,.1,.15,.22,.3,.4,.5,.6,.7,.78,.85,.9,.94,.965,.982,.993,1]
+hh,ww=ALFA.shape
+def borda_x(u):
+    yy=min(hh-1,max(0,int(ycss(u)/100*hh)))
+    xs=np.nonzero(ALFA[yy]>128)[0]
+    if not len(xs): return None
+    return xs.min()/ww*WPX, (xs.max()+1)/ww*WPX
+def parede(ua,ub,lado):
+    pa,pb=borda_x(ua),borda_x(ub)
+    if pa is None or pb is None: return
+    i=0 if lado=='e' else 1
+    dentro=1.2 if lado=='e' else -1.2   # um pouco para dentro: só tapam as frestas entre as camadas
+    xa,xb=pa[i]+dentro,pb[i]+dentro; ya,yb=ycss(ua)/100*L,ycss(ub)/100*L
+    top=lambda u: z(hiPL(u))-desce(u)*T
+    bot=lambda u: z(loV(u))
+    zt_a,zt_b,zb_a,zb_b=top(ua),top(ub),bot(ua),bot(ub)
+    z0=min(zb_a,zb_b); z1=max(zt_a,zt_b); wz=max(1.0,z1-z0)
+    ls=math.hypot(xb-xa,yb-ya)+0.8
+    xc,yc=(xa+xb)/2,(ya+yb)/2
+    ang=math.degrees(math.atan2(xb-xa,ya-yb))
+    # trapézio: no eixo x da placa fica a espessura (depois do rotateY(90°),
+    # x local = -z: x=0 é o topo). y=0% é a ponta ub (em cima na tela).
+    q=lambda zz:(z1-zz)/wz*100
+    poly=f"polygon({f(q(zt_b))}% 0%,{f(q(zb_b))}% 0%,{f(q(zb_a))}% 100%,{f(q(zt_a))}% 100%)"
+    html.append(f'<i class="cf-l" style="left:{f(xc-wz/2)}px;top:{f(yc-ls/2)}px;width:{f(wz)}px;height:{f(ls)}px;'
+                f'--z:{f((z0+z1)/2)}px;--r:{f(-ang)}deg;--gx:{f(-(T/2-z1))}px;clip-path:{poly}"></i>')
 
 def peca(cls,ua,ub,zfun,lr=(0,0),ay=0.0,filhos='',verso=False):
     yt,yb=ycss(ub),ycss(ua)
@@ -91,6 +130,8 @@ rows_v=[0,.04,.1,.2,.95,.985,1]
 loV=lambda u: float(np.interp(u,rows_v,[lo(r) for r in rows_v]))
 for a,b in zip(rows_v[:-1],rows_v[1:]):
     html.append(peca('cf-p cf-v',a,b,lambda u:(0.5-loV(u))*T))
+for a,b in zip(segs[:-1],segs[1:]):
+    parede(a,b,'e'); parede(a,b,'d')
 # --- frente: faixa + painéis laterais inclinados ---
 for a,b in zip(rows[:-1],rows[1:]):
     cls='cf-p cf-brilho' if opaca(BAND[0],BAND[1],a,b) else 'cf-p'

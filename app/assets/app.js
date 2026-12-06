@@ -206,6 +206,26 @@
   }
   $('chave-foto').addEventListener('click', abrirCanivete);
 
+  // A chave só aparece e começa a animar quando as fotos já estão prontas;
+  // antes, o LED piscava com a chave ainda carregando. Limite de 4 s.
+  (function () {
+    var fotos = ['../shared/chave/frente-p.webp?v=1', '../shared/chave/verso-p.webp?v=1', '../shared/chave/corpo.webp'];
+    var pronta = false;
+    function mostrar() {
+      if (pronta) return;
+      pronta = true;
+      var el = $('chave-foto');
+      el.classList.add('pronta');
+      abrirCanivete();
+    }
+    Promise.all(fotos.map(function (src) {
+      var img = new Image();
+      img.src = src;
+      return img.decode ? img.decode().catch(function () {}) : new Promise(function (r) { img.onload = img.onerror = r; });
+    })).then(mostrar);
+    setTimeout(mostrar, 4000);
+  })();
+
   function atualizarRelogio() {
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }

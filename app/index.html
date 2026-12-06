@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- Sem zoom: o iPhone ignora o user-scalable=no, por isso também se bloqueia
+     o gesto de pinça e o toque duplo. -->
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;}</style>
+<script>(function(){function p(e){e.preventDefault();}['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,{passive:false});});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});})();</script>
 <title>Chaveiro Timóteo</title>
 <meta name="theme-color" content="#0a0a0b">
 <meta name="robots" content="noindex, nofollow">
@@ -13,7 +17,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="../shared/futuro.css?v=2">
-<link rel="stylesheet" href="assets/central.css?v=14">
+<link rel="stylesheet" href="assets/central.css?v=15">
+<!-- Fotos da chave da abertura: baixam já no início, junto com o CSS. -->
+<link rel="preload" as="image" href="../shared/chave/frente-p.webp?v=1">
+<link rel="preload" as="image" href="../shared/chave/verso-p.webp?v=1">
+<link rel="preload" as="image" href="../shared/chave/corpo.webp">
 </head>
 <body>
 
@@ -46,96 +54,72 @@
       <div class="chave-foto" id="chave-foto" role="img" aria-label="Chave presencial girando">
         <div class="cf-sombra"></div>
         <div class="cf-flutua"><div class="cf-giro">
-          <i class="cf-c" style="--x:8.12px;--y:13.68px;--w:99.76px;--h:231.62px;--z:-29.78px;--cor:#0f0f11"></i>
-          <i class="cf-c" style="--x:4.25px;--y:11.23px;--w:107.49px;--h:247.02px;--z:-27.3px;--cor:#101012"></i>
-          <i class="cf-c" style="--x:2.62px;--y:8.78px;--w:110.76px;--h:258.83px;--z:-24.81px;--cor:#111113"></i>
-          <i class="cf-c" style="--x:1.55px;--y:6.48px;--w:112.91px;--h:264.3px;--z:-22.33px;--cor:#131315"></i>
-          <i class="cf-c" style="--x:0.56px;--y:4.17px;--w:114.88px;--h:269.77px;--z:-19.85px;--cor:#131315"></i>
-          <i class="cf-c" style="--x:0.34px;--y:2.3px;--w:115.31px;--h:274.8px;--z:-17.37px;--cor:#141416"></i>
-          <i class="cf-c" style="--x:0.13px;--y:0.29px;--w:115.74px;--h:279.55px;--z:-14.89px;--cor:#151517"></i>
-          <i class="cf-c" style="--x:0px;--y:0px;--w:116px;--h:281.86px;--z:-12.41px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:0px;--y:0px;--w:116px;--h:283.73px;--z:-9.93px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:0px;--y:9.79px;--w:116px;--h:275.81px;--z:-7.44px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:0px;--w:61.48px;--h:9.64px;--z:-7.44px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:15.4px;--w:116px;--h:272.07px;--z:-4.96px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:0px;--w:61.48px;--h:15.26px;--z:-4.96px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:22.02px;--w:116px;--h:265.88px;--z:-2.48px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:0.58px;--w:61.48px;--h:279.55px;--z:-2.48px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:28.79px;--w:116px;--h:244.43px;--z:0px;--cor:#18181a"></i>
-          <i class="cf-c" style="--x:23.2px;--y:3.89px;--w:61.48px;--h:284.02px;--z:0px;--cor:#18181a"></i>
-          <i class="cf-c" style="--x:0px;--y:38.15px;--w:116px;--h:229.75px;--z:2.48px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:7.2px;--w:61.48px;--h:280.71px;--z:2.48px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:49.66px;--w:116px;--h:211.61px;--z:4.96px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:10.36px;--w:61.48px;--h:277.54px;--z:4.96px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:62.04px;--w:116px;--h:192.46px;--z:7.44px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:23.2px;--y:13.68px;--w:61.48px;--h:269.91px;--z:7.44px;--cor:#171719"></i>
-          <i class="cf-c" style="--x:0px;--y:76.44px;--w:116px;--h:169.72px;--z:9.93px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:23.2px;--y:19.43px;--w:61.48px;--h:259.69px;--z:9.93px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:0px;--y:91.12px;--w:116px;--h:143.38px;--z:12.41px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:23.2px;--y:26.06px;--w:61.48px;--h:248.46px;--z:12.41px;--cor:#161618"></i>
-          <i class="cf-c" style="--x:0px;--y:110.12px;--w:116px;--h:111.56px;--z:14.89px;--cor:#151517"></i>
-          <i class="cf-c" style="--x:23.2px;--y:33.54px;--w:61.48px;--h:236.22px;--z:14.89px;--cor:#151517"></i>
-          <i class="cf-c" style="--x:0px;--y:135.17px;--w:116px;--h:64.35px;--z:17.37px;--cor:#141416"></i>
-          <i class="cf-c" style="--x:23.2px;--y:45.06px;--w:61.48px;--h:218.81px;--z:17.37px;--cor:#141416"></i>
-          <i class="cf-c" style="--x:23.2px;--y:56.57px;--w:61.48px;--h:200.67px;--z:19.85px;--cor:#131315"></i>
-          <i class="cf-c" style="--x:23.2px;--y:70.68px;--w:61.48px;--h:179.94px;--z:22.33px;--cor:#131315"></i>
-          <i class="cf-c" style="--x:23.2px;--y:84.93px;--w:61.48px;--h:154.17px;--z:24.81px;--cor:#111113"></i>
-          <i class="cf-c" style="--x:23.2px;--y:102.49px;--w:61.48px;--h:125.09px;--z:27.3px;--cor:#101012"></i>
-          <i class="cf-c" style="--x:23.2px;--y:121.5px;--w:61.48px;--h:86.8px;--z:29.78px;--cor:#0f0f11"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:278.4px;--w:116px;--h:9.5px;--z:11.68px;--a:-52.34deg;--s:1.64;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:266.89px;--w:116px;--h:13.24px;--z:21.79px;--a:-38.13deg;--s:1.27;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:249.61px;--w:116px;--h:19px;--z:28.6px;--a:-14.84deg;--s:1.03;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:223.7px;--w:116px;--h:27.64px;--z:31.88px;--a:-4.37deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:192.03px;--w:116px;--h:33.4px;--z:32.88px;--a:-0.04deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:157.48px;--w:116px;--h:36.28px;--z:32.84px;--a:0.16deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:122.93px;--w:116px;--h:36.28px;--z:32.79px;--a:0deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:88.39px;--w:116px;--h:36.28px;--z:32.79px;--a:0deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:56.72px;--w:116px;--h:33.4px;--z:32.79px;--a:0deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:30.81px;--w:116px;--h:27.64px;--z:32.79px;--a:0deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p cf-v" style="--x:0px;--y:13.53px;--w:116px;--h:19px;--z:32.47px;--a:2.17deg;--s:1;--ay:0deg;--sx:1"></i>
+          <i class="cf-c" style="--x:6.09px;--y:12.52px;--w:103.82px;--h:239.54px;--z:-28.47px"></i>
+          <i class="cf-c" style="--x:2.76px;--y:9.5px;--w:110.49px;--h:254.94px;--z:-25.12px"></i>
+          <i class="cf-c" style="--x:1.31px;--y:6.62px;--w:113.39px;--h:264.73px;--z:-21.78px"></i>
+          <i class="cf-c" style="--x:0.44px;--y:3.6px;--w:115.13px;--h:273.51px;--z:-18.43px"></i>
+          <i class="cf-c" style="--x:0.14px;--y:0.58px;--w:115.71px;--h:279.12px;--z:-15.07px"></i>
+          <i class="cf-c" style="--x:0px;--y:0px;--w:116px;--h:282.29px;--z:-11.72px"></i>
+          <i class="cf-c" style="--x:0px;--y:3.02px;--w:116px;--h:281.86px;--z:-8.38px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:0px;--w:61.48px;--h:2.88px;--z:-8.38px"></i>
+          <i class="cf-c" style="--x:0px;--y:15.26px;--w:116px;--h:272.21px;--z:-5.03px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:0px;--w:61.48px;--h:15.11px;--z:-5.03px"></i>
+          <i class="cf-c" style="--x:0px;--y:25.34px;--w:116px;--h:262.57px;--z:-1.68px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:1.58px;--w:61.48px;--h:23.61px;--z:-1.68px"></i>
+          <i class="cf-c" style="--x:0px;--y:35.41px;--w:116px;--h:233.63px;--z:1.68px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:6.05px;--w:61.48px;--h:281.86px;--z:1.68px"></i>
+          <i class="cf-c" style="--x:0px;--y:49.23px;--w:116px;--h:212.33px;--z:5.02px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:10.36px;--w:61.48px;--h:277.4px;--z:5.02px"></i>
+          <i class="cf-c" style="--x:0px;--y:66.94px;--w:116px;--h:183.39px;--z:8.38px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:15.26px;--w:61.48px;--h:266.89px;--z:8.38px"></i>
+          <i class="cf-c" style="--x:0px;--y:87.23px;--w:116px;--h:150.29px;--z:11.73px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:25.34px;--w:61.48px;--h:251.2px;--z:11.73px"></i>
+          <i class="cf-c" style="--x:0px;--y:109.84px;--w:116px;--h:108.25px;--z:15.07px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:35.41px;--w:61.48px;--h:233.63px;--z:15.07px"></i>
+          <i class="cf-c" style="--x:0px;--y:150.29px;--w:116px;--h:17.13px;--z:18.43px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:49.23px;--w:61.48px;--h:212.33px;--z:18.43px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:66.94px;--w:61.48px;--h:183.39px;--z:21.77px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:87.23px;--w:61.48px;--h:150.29px;--z:25.12px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:109.84px;--w:61.48px;--h:108.25px;--z:28.48px"></i>
+          <i class="cf-c" style="--x:23.2px;--y:150.29px;--w:61.48px;--h:17.13px;--z:31.82px"></i>
+          <i class="cf-p cf-v" style="--x:0px;--y:275.52px;--w:116px;--h:12.38px;--z:13.49px;--a:-52.15deg;--s:1.63;--ay:0deg;--sx:1"></i>
+          <i class="cf-p cf-v" style="--x:0px;--y:258.25px;--w:116px;--h:19px;--z:25.05px;--a:-25.62deg;--s:1.11;--ay:0deg;--sx:1"></i>
+          <i class="cf-p cf-v" style="--x:0px;--y:229.46px;--w:116px;--h:30.52px;--z:30.82px;--a:-6.45deg;--s:1.01;--ay:0deg;--sx:1"></i>
+          <i class="cf-p cf-v" style="--x:0px;--y:13.53px;--w:116px;--h:217.66px;--z:32.29px;--a:0.08deg;--s:1;--ay:0deg;--sx:1"></i>
           <i class="cf-p cf-v" style="--x:0px;--y:3.45px;--w:116px;--h:11.8px;--z:26.93px;--a:45.96deg;--s:1.44;--ay:0deg;--sx:1"></i>
           <i class="cf-p cf-v" style="--x:0px;--y:0px;--w:116px;--h:5.18px;--z:18.87px;--a:52.87deg;--s:1.66;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:278.4px;--w:66.12px;--h:9.5px;--z:8.95px;--a:-29.75deg;--s:1.15;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:278.4px;--w:20.88px;--h:9.5px;--z:4.44px;--a:-8.61deg;--s:1.01;--ay:22.7deg;--sx:1.08"></i>
-          <i class="cf-p" style="--x:87px;--y:278.4px;--w:29px;--h:9.5px;--z:4.44px;--a:-8.61deg;--s:1.01;--ay:-16.76deg;--sx:1.04"></i>
-          <i class="cf-p" style="--x:20.88px;--y:266.89px;--w:66.12px;--h:13.24px;--z:14.44px;--a:-27.72deg;--s:1.13;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:266.89px;--w:20.88px;--h:13.24px;--z:7.93px;--a:-26.23deg;--s:1.11;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:266.89px;--w:29px;--h:13.24px;--z:7.93px;--a:-26.23deg;--s:1.11;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:249.61px;--w:66.12px;--h:19px;--z:20.68px;--a:-20.41deg;--s:1.07;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:249.61px;--w:20.88px;--h:19px;--z:13.98px;--a:-20.41deg;--s:1.07;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:249.61px;--w:29px;--h:19px;--z:13.98px;--a:-20.41deg;--s:1.07;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:223.7px;--w:66.12px;--h:27.64px;--z:26.69px;--a:-12.15deg;--s:1.02;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:223.7px;--w:20.88px;--h:27.64px;--z:19.99px;--a:-12.15deg;--s:1.02;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:223.7px;--w:29px;--h:27.64px;--z:19.99px;--a:-12.15deg;--s:1.02;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:192.03px;--w:66.12px;--h:33.4px;--z:31.24px;--a:-6.37deg;--s:1.01;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:192.03px;--w:20.88px;--h:33.4px;--z:24.54px;--a:-6.37deg;--s:1.01;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:192.03px;--w:29px;--h:33.4px;--z:24.54px;--a:-6.37deg;--s:1.01;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:157.48px;--w:66.12px;--h:36.28px;--z:33.35px;--a:-1.11deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:157.48px;--w:20.88px;--h:36.28px;--z:26.65px;--a:-1.11deg;--s:1;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:157.48px;--w:29px;--h:36.28px;--z:26.65px;--a:-1.11deg;--s:1;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:122.93px;--w:66.12px;--h:36.28px;--z:32.63px;--a:3.48deg;--s:1;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:122.93px;--w:20.88px;--h:36.28px;--z:25.93px;--a:3.48deg;--s:1;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:122.93px;--w:29px;--h:36.28px;--z:25.93px;--a:3.48deg;--s:1;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:88.39px;--w:66.12px;--h:36.28px;--z:29.32px;--a:7.44deg;--s:1.01;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:88.39px;--w:20.88px;--h:36.28px;--z:22.62px;--a:7.44deg;--s:1.01;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:88.39px;--w:29px;--h:36.28px;--z:22.62px;--a:7.44deg;--s:1.01;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:56.72px;--w:66.12px;--h:33.4px;--z:24.33px;--a:9.82deg;--s:1.01;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:56.72px;--w:20.88px;--h:33.4px;--z:17.63px;--a:9.82deg;--s:1.01;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:56.72px;--w:29px;--h:33.4px;--z:17.63px;--a:9.82deg;--s:1.01;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:30.81px;--w:66.12px;--h:27.64px;--z:18.8px;--a:12.13deg;--s:1.02;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:30.81px;--w:20.88px;--h:27.64px;--z:12.1px;--a:12.13deg;--s:1.02;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:30.81px;--w:29px;--h:27.64px;--z:12.1px;--a:12.13deg;--s:1.02;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:13.53px;--w:66.12px;--h:19px;--z:12.8px;--a:20.39deg;--s:1.07;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:13.53px;--w:20.88px;--h:19px;--z:6.1px;--a:20.39deg;--s:1.07;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:13.53px;--w:29px;--h:19px;--z:6.1px;--a:20.39deg;--s:1.07;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:3.45px;--w:66.12px;--h:11.8px;--z:5.74px;--a:37.41deg;--s:1.26;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:3.45px;--w:20.88px;--h:11.8px;--z:-0.2px;--a:31.54deg;--s:1.17;--ay:32.69deg;--sx:1.19"></i>
-          <i class="cf-p" style="--x:87px;--y:3.45px;--w:29px;--h:11.8px;--z:-0.2px;--a:31.54deg;--s:1.17;--ay:-24.8deg;--sx:1.1"></i>
-          <i class="cf-p" style="--x:20.88px;--y:0px;--w:66.12px;--h:5.18px;--z:0.27px;--a:36.8deg;--s:1.25;--ay:0deg;--sx:1"></i>
-          <i class="cf-p" style="--x:0px;--y:0px;--w:20.88px;--h:5.18px;--z:-3.9px;--a:15.78deg;--s:1.04;--ay:21.74deg;--sx:1.08"></i>
-          <i class="cf-p" style="--x:87px;--y:0px;--w:29px;--h:5.18px;--z:-3.9px;--a:15.78deg;--s:1.04;--ay:-16.02deg;--sx:1.04"></i>
-          <i class="cf-fx" style="--x:20.88px;--y:56.72px;--w:66.12px;--h:66.51px;--z:26.49px;--a:8.61deg;--s:1.01;--ay:0deg;--sx:1"><span class="cf-fx-in" style="left:-20.88px;top:-56.72px"><i class="cf-aperto"></i><i class="cf-led"></i><i class="cf-halo"></i></span></i>
-          <i class="cf-fx" style="--x:20.88px;--y:2.02px;--w:66.12px;--h:44.91px;--z:9.96px;--a:22.96deg;--s:1.09;--ay:0deg;--sx:1"><span class="cf-fx-in" style="left:-20.88px;top:-2.02px"><i class="cf-brasao"></i></span></i>
+          <i class="cf-p" style="--x:20.88px;--y:275.52px;--w:66.12px;--h:12.38px;--z:9.9px;--a:-30.74deg;--s:1.16;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:275.52px;--w:20.88px;--h:12.38px;--z:5.21px;--a:-13.85deg;--s:1.03;--ay:25.53deg;--sx:1.11"></i>
+          <i class="cf-p" style="--x:87px;--y:275.52px;--w:29px;--h:12.38px;--z:5.21px;--a:-13.85deg;--s:1.03;--ay:-18.98deg;--sx:1.06"></i>
+          <i class="cf-p" style="--x:20.88px;--y:258.25px;--w:66.12px;--h:19px;--z:17.18px;--a:-24.03deg;--s:1.09;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:258.25px;--w:20.88px;--h:19px;--z:10.48px;--a:-24.03deg;--s:1.09;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:258.25px;--w:29px;--h:19px;--z:10.48px;--a:-24.03deg;--s:1.09;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p cf-brilho" style="--x:20.88px;--y:229.46px;--w:66.12px;--h:30.52px;--z:24.77px;--a:-14.58deg;--s:1.03;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:229.46px;--w:20.88px;--h:30.52px;--z:18.07px;--a:-14.58deg;--s:1.03;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:229.46px;--w:29px;--h:30.52px;--z:18.07px;--a:-14.58deg;--s:1.03;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p cf-brilho" style="--x:20.88px;--y:192.03px;--w:66.12px;--h:39.15px;--z:30.76px;--a:-6.84deg;--s:1.01;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:192.03px;--w:20.88px;--h:39.15px;--z:24.06px;--a:-6.84deg;--s:1.01;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:192.03px;--w:29px;--h:39.15px;--z:24.06px;--a:-6.84deg;--s:1.01;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p cf-brilho" style="--x:20.88px;--y:151.73px;--w:66.12px;--h:42.03px;--z:33.26px;--a:-0.71deg;--s:1;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:151.73px;--w:20.88px;--h:42.03px;--z:26.56px;--a:-0.71deg;--s:1;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:151.73px;--w:29px;--h:42.03px;--z:26.56px;--a:-0.71deg;--s:1;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p cf-brilho" style="--x:20.88px;--y:111.42px;--w:66.12px;--h:42.03px;--z:31.93px;--a:4.5deg;--s:1;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:111.42px;--w:20.88px;--h:42.03px;--z:25.23px;--a:4.5deg;--s:1;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:111.42px;--w:29px;--h:42.03px;--z:25.23px;--a:4.5deg;--s:1;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p" style="--x:20.88px;--y:73.99px;--w:66.12px;--h:39.15px;--z:27.57px;--a:8.43deg;--s:1.01;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:73.99px;--w:20.88px;--h:39.15px;--z:20.87px;--a:8.43deg;--s:1.01;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:73.99px;--w:29px;--h:39.15px;--z:20.87px;--a:8.43deg;--s:1.01;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p" style="--x:20.88px;--y:39.44px;--w:66.12px;--h:36.28px;--z:21.52px;--a:10.74deg;--s:1.02;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:39.44px;--w:20.88px;--h:36.28px;--z:14.82px;--a:10.74deg;--s:1.02;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:39.44px;--w:29px;--h:36.28px;--z:14.82px;--a:10.74deg;--s:1.02;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p" style="--x:20.88px;--y:13.53px;--w:66.12px;--h:27.64px;--z:13.92px;--a:18.45deg;--s:1.05;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:13.53px;--w:20.88px;--h:27.64px;--z:7.22px;--a:18.45deg;--s:1.05;--ay:32.69deg;--sx:1.19"></i>
+          <i class="cf-p" style="--x:87px;--y:13.53px;--w:29px;--h:27.64px;--z:7.22px;--a:18.45deg;--s:1.05;--ay:-24.8deg;--sx:1.1"></i>
+          <i class="cf-p" style="--x:20.88px;--y:0px;--w:66.12px;--h:15.26px;--z:4.12px;--a:37.23deg;--s:1.26;--ay:0deg;--sx:1"></i>
+          <i class="cf-p" style="--x:0px;--y:0px;--w:20.88px;--h:15.26px;--z:-0.81px;--a:27.22deg;--s:1.12;--ay:32.32deg;--sx:1.18"></i>
+          <i class="cf-p" style="--x:87px;--y:0px;--w:29px;--h:15.26px;--z:-0.81px;--a:27.22deg;--s:1.12;--ay:-24.49deg;--sx:1.1"></i>
+          <i class="cf-fx" style="--x:20.88px;--y:56.72px;--w:66.12px;--h:66.51px;--z:26.32px;--a:8.45deg;--s:1.01;--ay:0deg;--sx:1"><span class="cf-fx-in" style="left:-20.88px;top:-56.72px"><i class="cf-aperto"></i><i class="cf-led"></i><i class="cf-halo"></i></span></i>
+          <i class="cf-fx" style="--x:20.88px;--y:2.02px;--w:66.12px;--h:44.91px;--z:10.09px;--a:23.18deg;--s:1.09;--ay:0deg;--sx:1"><span class="cf-fx-in" style="left:-20.88px;top:-2.02px"><i class="cf-brasao"></i></span></i>
         </div></div>
       </div>
       <h1 class="marca-nome">Chaveiro Timóteo<small>Desde 2004</small></h1>
@@ -546,7 +530,7 @@
 <script src="assets/pdf.js"></script>
 <script src="../shared/veiculo.js?v=1"></script>
 <script src="../shared/tabela-fonte.js?v=2"></script>
-<script src="assets/app.js?v=2"></script>
+<script src="assets/app.js?v=3"></script>
 <script src="../shared/reportar.js?v=2" data-depois="main"></script>
 </body>
 </html>

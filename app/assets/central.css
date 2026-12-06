@@ -38,25 +38,28 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
    background-position. Planos inteiros recortados com clip-path somem no
    Chrome quando se cruzam em 3D, por isso não usar clip-path aqui. */
 .cf-c,.cf-p,.cf-fx{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);}
-/* Corpo: preto liso, no contorno da foto (máscara), cortado pelo perfil.
-   Sem cópias da foto aqui: vistas de lado elas pareciam uma segunda chave. */
-.cf-c{transform:translateZ(var(--z));background:var(--cor);
-  -webkit-mask:url(../../shared/chave/frente.webp?v=4) no-repeat;mask:url(../../shared/chave/frente.webp?v=4) no-repeat;
-  -webkit-mask-size:116px 288px;mask-size:116px 288px;
-  -webkit-mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
+/* Corpo: silhueta em plástico (corpo.webp, sem máscara), cortada pelo perfil. */
+.cf-c{transform:translateZ(var(--z));
+  background:url(../../shared/chave/corpo.webp) no-repeat;background-size:116px 288px;
+  background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
 /* Superfície: tiras da foto na altura e inclinação do perfil; os painéis
    dos lados também inclinam para fora (rotateY). O scale compensa as
-   inclinações: de frente, a foto fica exatamente igual. */
+   inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:
+   pesam muito no iPhone. */
 .cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
-.cf-p{--img:url(../../shared/chave/frente.webp?v=4);
-  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,var(--img) no-repeat;
+.cf-p{background:url(../../shared/chave/frente-p.webp?v=1) no-repeat;background-size:116px 288px;
+  background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
+.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=1);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+/* Reflexo que passa pela faixa (só onde a foto é opaca, para não vazar). */
+.cf-p.cf-brilho{
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=1) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
   background-position:calc(-278.4px - var(--x)) calc(-1 * var(--y)),calc(-1 * var(--x)) calc(-1 * var(--y));
-  -webkit-mask:var(--img) no-repeat;mask:var(--img) no-repeat;
-  -webkit-mask-size:116px 288px;mask-size:116px 288px;
-  -webkit-mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));mask-position:calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}
-.cf-p.cf-v{--img:url(../../shared/chave/verso.webp?v=2);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+/* Só começa a animar quando as fotos já carregaram (app.js põe .pronta). */
+.chave-foto{opacity:0;transition:opacity .35s ease;}
+.chave-foto.pronta{opacity:1;}
+.chave-foto:not(.pronta) *,.chave-foto:not(.pronta) *::before,.chave-foto:not(.pronta) *::after{animation-play-state:paused !important;}
 .cf-fx{pointer-events:none;}
 .cf-fx-in{position:absolute;width:116px;height:288px;}
 .cf-aperto{position:absolute;left:45.8%;top:34.2%;width:40%;height:17%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;
@@ -112,7 +115,7 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
 .hud-sep{width:1px;height:20px;background:rgba(255,255,255,.2);flex:0 0 auto;}
 body .hello{margin:0;font-family:var(--ui);font-weight:600;font-size:.92rem;color:#d6d6de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-@media (prefers-reduced-motion:reduce){.hero-ring,.sirene-luz,.cf-flutua,.cf-giro,.cf-p,.cf-sombra,.cf-brasao::before,.cf-brasao::after{animation:none !important;}}
+@media (prefers-reduced-motion:reduce){.hero-ring,.sirene-luz,.cf-flutua,.cf-giro,.cf-p.cf-brilho,.cf-sombra,.cf-brasao::before,.cf-brasao::after{animation:none !important;}}
 
 /* ===== Blocos: cada função com a sua cor e o seu ícone ===== */
 body .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;}

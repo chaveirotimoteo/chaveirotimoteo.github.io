@@ -50,6 +50,6 @@ def plastico(src,dst,lados=True):
 al=plastico('frente.webp','frente-p.webp')
 plastico('verso.webp','verso-p.webp',lados=False)
 yy,xx=np.mgrid[0:H,0:W]; borda=np.abs(xx/W-0.5)*2
-g=15+18*borda**3+5*np.exp(-((yy/H-0.3)/0.4)**2)
+g=18-8*borda**2+2*np.exp(-((yy/H-0.3)/0.4)**2)   # bordas bem escuras: some a emenda das camadas
 Image.fromarray(np.dstack([g,g+1,g+4,al]).clip(0,255).astype('uint8'),'RGBA').save(os.path.join(PASTA,'corpo.webp'),'WEBP',quality=88,method=6)
 print('ok')

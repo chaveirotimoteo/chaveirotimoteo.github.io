@@ -7,6 +7,11 @@
 /* Na tela inicial o logo grande já identifica tudo: sem barra no topo. */
 body.is-home .topbar{display:none;}
 body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
+/* Home: parte de cima mais escura (atrás da chave e do nome). */
+body.is-home::after{background:
+  linear-gradient(180deg,rgba(0,0,0,.62) 0,rgba(0,0,0,.5) 22%,rgba(0,0,0,.25) 45%,transparent 62%),
+  radial-gradient(120% 80% at 50% 0%,transparent 40%,rgba(0,0,0,.55) 100%),
+  linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px) 0 0/100% 4px;}
 
 /* ===== Abertura: logo com canivete, anel girando e relógio ===== */
 .hero{position:relative;text-align:center;padding:14px 0 4px;margin-bottom:16px;}
@@ -38,21 +43,28 @@ body.is-home main{padding-top:calc(env(safe-area-inset-top) + 8px);}
    background-position. Planos inteiros recortados com clip-path somem no
    Chrome quando se cruzam em 3D, por isso não usar clip-path aqui. */
 .cf-c,.cf-p,.cf-fx{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);}
-/* Corpo: silhueta em plástico (corpo.webp, sem máscara), cortada pelo perfil. */
+/* Contorno transparente: faz o navegador suavizar a borda das peças em 3D. */
+.cf-p{outline:1px solid transparent;}
+/* Corpo: pilha de camadas com a silhueta em plástico (corpo.webp). */
 .cf-c{transform:translateZ(var(--z));
-  background:url(../../shared/chave/corpo.webp) no-repeat;background-size:116px 288px;
+  background:url(../../shared/chave/corpo.webp?v=2) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
+/* Laterais: placas em pé (rotateY 90°) no contorno da chave, giradas
+   (rotateZ) para seguir a curva. O degradê é o plástico, mais claro em cima, na altura real da
+   chave (igual em todas as placas, para não formar blocos). */
+.cf-l{position:absolute;transform:translateZ(var(--z)) rotateZ(var(--r)) rotateY(90deg);
+  background:linear-gradient(to right,#2c2d32,#1a1b1e 35%,#0e0f11 75%,#08090a) no-repeat;background-size:67px 100%;background-position:var(--gx) 0;outline:1px solid transparent;}
 /* Superfície: tiras da foto na altura e inclinação do perfil; os painéis
    dos lados também inclinam para fora (rotateY). O scale compensa as
    inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:
    pesam muito no iPhone. */
 .cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
-.cf-p{background:url(../../shared/chave/frente-p.webp?v=1) no-repeat;background-size:116px 288px;
+.cf-p{background:url(../../shared/chave/frente-p.webp?v=2) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=1);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=2);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
 /* Reflexo que passa pela faixa (só onde a foto é opaca, para não vazar). */
 .cf-p.cf-brilho{
-  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=1) no-repeat;
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=2) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
   background-position:calc(-278.4px - var(--x)) calc(-1 * var(--y)),calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}

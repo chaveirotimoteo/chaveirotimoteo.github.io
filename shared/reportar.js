@@ -19,7 +19,7 @@
 
   var API_URL = 'https://script.google.com/macros/s/AKfycbwlZUq4YClqfq9UeHXB8qPLe058FpEVZyD1yrZNpZ_ge937eo42yXoVOGZ4jBn9Bwvx/exec';
   var WHATS_LOJA = '5519981262585';
-  var FUNCOES = ['Orçamento', 'Tabela de preços', 'Serviços', 'Socorros', 'Frota (moto)', 'Outro'];
+  var FUNCOES = ['Orçamento', 'Tabela de preços', 'Serviços', 'Socorros', 'Frota (moto)', 'Técnico', 'Outro'];
 
   var script = document.currentScript;
   var cfg = {
@@ -43,6 +43,7 @@
     if (/\/moto\//.test(p)) return 'Frota (moto)';
     if (/\/tabelachaveirotimoteo\//.test(p)) return 'Tabela de preços';
     if (/orcamento/.test(h)) return 'Orçamento';
+    if (/tecnico/.test(h)) return 'Técnico';
     return cfg.funcao || '';
   }
 

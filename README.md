@@ -56,6 +56,19 @@ A tabela pode ler a **planilha do Google ao vivo**: veja
 `tabelachaveirotimoteo/apps-script/README.md`. Enquanto isso não estiver
 configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
 
+## Técnico
+
+Ícone **Técnico** na tela inicial: tabelas e guias das máquinas (arquivos de
+alarme do **KD** e do **VVDi**, cortes da **Tank 2M2**, **KM100 Autel** e
+**Guias**). Cada aba da planilha "Técnico" vira uma aba no app, com busca em
+todas as colunas; link na célula vira botão **Abrir**. Os dados vêm da
+planilha ao vivo por um Apps Script: veja `tecnico/apps-script/README.md`.
+A URL fica em `app/assets/tecnico.js` (`TECNICO_URL`). Sem internet, mostra a
+última versão salva no aparelho.
+
+Testes: `node testes/tecnico-apps-script.js` e `node testes/tecnico-e2e.js`
+(com o site servido em `localhost:8765`).
+
 ## Instalar no celular
 
 Abra o site no Chrome (Android) ou no Safari (iPhone) e use **Adicionar à

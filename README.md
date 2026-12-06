@@ -58,16 +58,11 @@ configurado, vale o `data.json` publicado pelo `admin.html`, como antes.
 
 ## Técnico
 
-Ícone **Técnico** na tela inicial: tabelas e guias das máquinas (arquivos de
-alarme do **KD** e do **VVDi**, cortes da **Tank 2M2**, **KM100 Autel** e
-**Guias**). Cada aba da planilha "Técnico" vira uma aba no app, com busca em
-todas as colunas; link na célula vira botão **Abrir**. Os dados vêm da
-planilha ao vivo por um Apps Script: veja `tecnico/apps-script/README.md`.
-A URL fica em `app/assets/tecnico.js` (`TECNICO_URL`). Sem internet, mostra a
-última versão salva no aparelho.
-
-Testes: `node testes/tecnico-apps-script.js` e `node testes/tecnico-e2e.js`
-(com o site servido em `localhost:8765`).
+Ícone **Técnico** na tela inicial: um botão para cada máquina (**KD**
+KD-X2/KD-X4, **Mini VVDi**, **KM100 Autel**, **Tank 2M2**), cada um abre a
+planilha da máquina no Google Planilhas. Os links ficam em `app/index.html`
+(seção `screen-tecnico`). Para trocar o desenho pela foto da máquina, ponha a
+foto em `app/img/tecnico/` e troque o `<svg>` do botão por um `<img>`.
 
 ## Instalar no celular
 

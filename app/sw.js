@@ -14,7 +14,6 @@ const ASSETS = [
   './assets/style.css',
   './assets/central.css?v=9',
   './assets/app.js',
-  './assets/tecnico.js?v=1',
   './assets/pdf.js',
   './assets/empresa.js',
   './assets/logo.svg',

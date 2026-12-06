@@ -150,7 +150,7 @@
     '': { el: 'screen-home', titulo: 'Central', tagline: 'Central da equipe' },
     orcamento: { el: 'screen-orcamento', titulo: 'Orçamento', tagline: 'Novo orçamento' },
     orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
-    tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Tabelas e guias das máquinas' },
+    tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Tabelas das máquinas' },
   };
   var veioDoInicio = false;
   var rotaAtual = null;
@@ -175,7 +175,6 @@
     if (name === '') renderHome();
     if (name === 'orcamento') openOrcamento();
     if (name === 'orcamentos') renderHistorico();
-    if (name === 'tecnico' && window.Tecnico) window.Tecnico.abrir();
   }
 
   $('back-btn').addEventListener('click', function () {

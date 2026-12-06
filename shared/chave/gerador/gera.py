@@ -7,8 +7,9 @@ Formato: perfil lateral medido no modelo 3D (perfil.json). A frente é uma
 superfície contínua feita de tiras da foto: no meio a faixa cromada, na
 altura do perfil; dos lados, painéis inclinados que descem até a lateral
 (o "ombro" arredondado do corte do modelo). Sem degraus: com degraus a faixa
-parecia uma segunda chave flutuando ao girar. O corpo por dentro é preto
-liso (sem cópias da foto, que viravam "fantasmas" vistos de lado).
+parecia uma segunda chave flutuando ao girar. As laterais são uma casca
+lisa no contorno exato da foto (placas com skewX seguindo o perfil); por
+dentro só umas poucas camadas pretas recolhidas.
 Leve para o celular: nada de mask nem filter (pesam muito no iPhone). O corpo
 usa corpo.webp (silhueta já em plástico) e o reflexo só vai nas tiras da
 faixa onde a foto é opaca. Imagens: frente-p.webp e verso-p.webp (preto
@@ -70,7 +71,7 @@ def camada(h,cond,l,r,cor):
 
 # --- corpo: pilha de camadas em plástico (corpo.webp). Camadas inteiras até a borda de baixo dos painéis,
 #     e um miolo da largura da faixa até a faixa. ---
-STEP=3.2
+STEP=6
 n=int(T/STEP)
 for i in range(n):
     h=(i+.5)/n
@@ -80,35 +81,67 @@ for i in range(n):
     if h>0.3:
         camada(h,lambda u:hiPL(u)-desPL(u)-EPS<h<=hiPL(u)-EPS and h>=loPL(u)+EPS,BAND[0]+2,100-BAND[1]+2,cor)
 
-# --- laterais: placas em pé que seguem o contorno da foto, da borda das costas
-#     até a borda de baixo dos painéis da frente. Fecham a "casca" da chave:
-#     lisas de lado (a pilha de camadas antiga ficava listrada de perfil). ---
-segs=[0,.006,.018,.035,.06,.1,.15,.22,.3,.4,.5,.6,.7,.78,.85,.9,.94,.965,.982,.993,1]
+# --- laterais: casca lisa no contorno exato da foto (subpixel, simplificado),
+#     da borda das costas até a borda dos painéis da frente, fechada nas pontas.
+#     É ela que aparece de lado; as camadas de dentro ficam recolhidas. ---
 hh,ww=ALFA.shape
-def borda_x(u):
-    yy=min(hh-1,max(0,int(ycss(u)/100*hh)))
-    xs=np.nonzero(ALFA[yy]>128)[0]
+AF=ALFA.astype(float)
+def cruza(linha,lado):
+    xs=np.nonzero(linha>128)[0]
     if not len(xs): return None
-    return xs.min()/ww*WPX, (xs.max()+1)/ww*WPX
-def parede(ua,ub,lado):
-    pa,pb=borda_x(ua),borda_x(ub)
-    if pa is None or pb is None: return
-    i=0 if lado=='e' else 1
-    dentro=1.2 if lado=='e' else -1.2   # um pouco para dentro: só tapam as frestas entre as camadas
-    xa,xb=pa[i]+dentro,pb[i]+dentro; ya,yb=ycss(ua)/100*L,ycss(ub)/100*L
-    top=lambda u: z(hiPL(u))-desce(u)*T
-    bot=lambda u: z(loV(u))
-    zt_a,zt_b,zb_a,zb_b=top(ua),top(ub),bot(ua),bot(ub)
-    z0=min(zb_a,zb_b); z1=max(zt_a,zt_b); wz=max(1.0,z1-z0)
-    ls=math.hypot(xb-xa,yb-ya)+0.8
-    xc,yc=(xa+xb)/2,(ya+yb)/2
-    ang=math.degrees(math.atan2(xb-xa,ya-yb))
-    # trapézio: no eixo x da placa fica a espessura (depois do rotateY(90°),
-    # x local = -z: x=0 é o topo). y=0% é a ponta ub (em cima na tela).
-    q=lambda zz:(z1-zz)/wz*100
-    poly=f"polygon({f(q(zt_b))}% 0%,{f(q(zb_b))}% 0%,{f(q(zb_a))}% 100%,{f(q(zt_a))}% 100%)"
-    html.append(f'<i class="cf-l" style="left:{f(xc-wz/2)}px;top:{f(yc-ls/2)}px;width:{f(wz)}px;height:{f(ls)}px;'
-                f'--z:{f((z0+z1)/2)}px;--r:{f(-ang)}deg;--gx:{f(-(T/2-z1))}px;clip-path:{poly}"></i>')
+    if lado=='e':
+        i=xs.min()
+        if i==0: return 0.0
+        a0,a1=linha[i-1],linha[i]; return (i-1)+(128-a0)/max(1,a1-a0)+0.5
+    i=xs.max()
+    if i==ww-1: return float(ww)
+    a0,a1=linha[i],linha[i+1]; return i+(a0-128)/max(1,a0-a1)+0.5
+def contorno(lado):
+    pts=[]
+    for yy in range(hh):
+        x=cruza(AF[yy],lado)
+        if x is not None: pts.append((x/ww*WPX,(yy+.5)/hh*L))
+    return pts
+def dp(pts,tol):
+    if len(pts)<3: return pts
+    (x0,y0),(x1,y1)=pts[0],pts[-1]; dx,dy=x1-x0,y1-y0; n=math.hypot(dx,dy) or 1
+    d=[abs(dy*(x-x0)-dx*(y-y0))/n for x,y in pts[1:-1]]
+    i=int(np.argmax(d))+1
+    if d[i-1]<=tol: return [pts[0],pts[-1]]
+    return dp(pts[:i+1],tol)[:-1]+dp(pts[i:],tol)
+TOL=0.5
+ce=dp(contorno('e'),TOL); cd=dp(contorno('d'),TOL)
+uy=lambda y: min(1,max(0,1-y/L))
+top=lambda u: z(hiPL(u))-desce(u)*T
+bot=lambda u: z(loV(u))
+def placa(pa,pb):
+    # placa em pé ao longo do contorno, sem clip-path (o navegador ignora
+    # recorte em planos 3D que se cruzam). A borda da frente e a das costas
+    # mudam de altura ao longo da placa: um skewX acompanha essa inclinação,
+    # então o perfil fica liso, sem degraus. Divide só onde frente e costas
+    # inclinam diferente.
+    (xa,ya),(xb,yb)=pa,pb
+    ua,ub=uy(ya),uy(yb)
+    dif=abs((top(ub)-top(ua))-(bot(ub)-bot(ua)))
+    n=max(1,math.ceil(dif/2.0))
+    for k in range(n):
+        t0,t1=k/n,(k+1)/n
+        x0,y0=xa+(xb-xa)*t0,ya+(yb-ya)*t0; x1,y1=xa+(xb-xa)*t1,ya+(yb-ya)*t1
+        u0,u1=uy(y0),uy(y1)
+        ls=math.hypot(x1-x0,y1-y0)
+        if ls<0.05: continue
+        zt=(top(u0)+top(u1))/2; zb=(bot(u0)+bot(u1))/2; wz=max(1.0,zt-zb)
+        inc=((top(u1)-top(u0))+(bot(u1)-bot(u0)))/2      # quanto a placa sobe de 0 a 1
+        sk=math.degrees(math.atan2(-inc,ls))
+        L2=ls+1.2                                        # sobrepõe a vizinha: sem fresta
+        xc,yc=(x0+x1)/2,(y0+y1)/2
+        ang=math.degrees(math.atan2(-(x1-x0),y1-y0))     # +y local aponta do ponto 0 para o 1
+        html.append(f'<i class="cf-l" style="left:{f(xc-wz/2)}px;top:{f(yc-L2/2)}px;width:{f(wz)}px;height:{f(L2)}px;'
+                    f'--z:{f((zt+zb)/2)}px;--r:{f(ang)}deg;--k:{f(sk)}deg;--gx:{f(-(T/2-zt))}px"></i>')
+def casca():
+    # anel fechado: desce pela esquerda, sobe pela direita
+    anel=ce+[cd[-1]]+cd[::-1]+[ce[0]]
+    for pa,pb in zip(anel[:-1],anel[1:]): placa(pa,pb)
 
 def peca(cls,ua,ub,zfun,lr=(0,0),ay=0.0,filhos='',verso=False):
     yt,yb=ycss(ub),ycss(ua)
@@ -130,8 +163,7 @@ rows_v=[0,.04,.1,.2,.95,.985,1]
 loV=lambda u: float(np.interp(u,rows_v,[lo(r) for r in rows_v]))
 for a,b in zip(rows_v[:-1],rows_v[1:]):
     html.append(peca('cf-p cf-v',a,b,lambda u:(0.5-loV(u))*T))
-for a,b in zip(segs[:-1],segs[1:]):
-    parede(a,b,'e'); parede(a,b,'d')
+casca()
 # --- frente: faixa + painéis laterais inclinados ---
 for a,b in zip(rows[:-1],rows[1:]):
     cls='cf-p cf-brilho' if opaca(BAND[0],BAND[1],a,b) else 'cf-p'

@@ -174,8 +174,14 @@ for a,b in zip(rows[:-1],rows[1:]):
         ay=math.atan2(d,wpx)*(1 if lado=='e' else -1)
         html.append(peca('cf-p',a,b,lambda u:z(hiPL(u))-desce(u)*T/2,lr=(x0,100-x1),ay=ay))
 # --- efeitos, na superfície da faixa ---
-html.append(peca('cf-fx',.575,.80,faixa,lr=(BAND[0],100-BAND[1]),filhos='<i class="cf-aperto"></i><i class="cf-led"></i><i class="cf-halo"></i>'))
-html.append(peca('cf-fx',.84,.99,faixa,lr=(BAND[0],100-BAND[1]),filhos='<i class="cf-brasao"></i>'))
+# Um pedaço por tira da faixa, na mesma inclinação dela (um plano só cortava
+# a faixa curva e o LED ficava "por baixo"). Cada pedaço mostra só a sua parte
+# (overflow hidden no CSS). Faixa de cada efeito em u (0 = ponta de baixo).
+EFX=[('<i class="cf-aperto"></i>',.573,.743),('<i class="cf-led"></i>',.738,.788),('<i class="cf-brasao"></i>',.834,.994)]
+for a,b in zip(rows[:-1],rows[1:]):
+    filhos=''.join(h for h,u0_,u1_ in EFX if u0_<b and u1_>a)
+    if filhos:
+        html.append(peca('cf-fx',a,b,lambda u:faixa(u)+0.5,lr=(BAND[0],100-BAND[1]),filhos=filhos))
 
 print('espessura',T,'px; elementos',len(html),file=sys.stderr)
 idx=os.path.join(RAIZ,'app','index.html')

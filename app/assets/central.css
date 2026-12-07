@@ -47,7 +47,7 @@ body.is-home::after{background:
 .cf-p{outline:1px solid transparent;}
 /* Miolo: poucas camadas recolhidas (corpo.webp), só preenchem por dentro da casca. */
 .cf-c{transform:translateZ(var(--z));
-  background:url(../../shared/chave/corpo.webp?v=4) no-repeat;background-size:116px 288px;
+  background:url(../../shared/chave/corpo.webp?v=5) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
 /* Laterais: casca lisa de placas em pé (rotateY 90°) no contorno exato da
    foto, giradas (rotateZ) para seguir a curva e inclinadas (skewX) para
@@ -61,12 +61,12 @@ body.is-home::after{background:
    inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:
    pesam muito no iPhone. */
 .cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
-.cf-p{background:url(../../shared/chave/frente-p.webp?v=3) no-repeat;background-size:116px 288px;
+.cf-p{background:url(../../shared/chave/frente-p.webp?v=4) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=3);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=4);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
 /* Reflexo que passa pela faixa (só onde a foto é opaca, para não vazar). */
 .cf-p.cf-brilho{
-  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=3) no-repeat;
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=4) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
   background-position:calc(-278.4px - var(--x)) calc(-1 * var(--y)),calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}
@@ -74,18 +74,16 @@ body.is-home::after{background:
 .chave-foto{opacity:0;transition:opacity .35s ease;}
 .chave-foto.pronta{opacity:1;}
 .chave-foto:not(.pronta) *,.chave-foto:not(.pronta) *::before,.chave-foto:not(.pronta) *::after{animation-play-state:paused !important;}
-.cf-fx{pointer-events:none;}
+.cf-fx{pointer-events:none;overflow:hidden;}
 .cf-fx-in{position:absolute;width:116px;height:288px;}
 .cf-aperto{position:absolute;left:45.8%;top:34.2%;width:40%;height:17%;transform:translate(-50%,-50%);border-radius:10%;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse,rgba(0,0,0,.45),rgba(0,0,0,.2) 60%,transparent 82%);animation:cf-apertar var(--ciclo) infinite;}
-.cf-led{position:absolute;left:45.8%;top:23.7%;width:40%;height:3.4%;transform:translate(-50%,-50%);border-radius:30%;pointer-events:none;opacity:0;mix-blend-mode:screen;
+.cf-led{position:absolute;left:45.8%;top:23.7%;width:40%;height:3.4%;transform:translate(-50%,-50%);border-radius:30%;pointer-events:none;opacity:0;box-shadow:0 0 6px 2px rgba(255,40,25,.55);
   background:radial-gradient(ellipse 60% 55% at 50% 50%,#ffd2c8 0 8%,#ff3b2a 30%,rgba(255,30,20,.55) 60%,rgba(255,20,10,.15) 85%,transparent 100%);
   box-shadow:0 0 18px 6px rgba(255,40,25,.55);animation:cf-piscar var(--ciclo) infinite;}
-.cf-halo{position:absolute;left:45.8%;top:23.7%;width:170%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;
-  background:radial-gradient(circle,rgba(255,50,30,.32),rgba(255,40,25,.1) 38%,transparent 66%);animation:cf-piscar var(--ciclo) infinite;}
 /* brasão: brilho que passa e uma estrelinha */
-.cf-brasao{position:absolute;left:46%;top:8.6%;width:30%;height:16%;transform:translate(-50%,-50%);border-radius:40% 40% 48% 48%;pointer-events:none;overflow:hidden;mix-blend-mode:screen;
-  background:radial-gradient(ellipse at 50% 45%,rgba(255,214,120,.22),transparent 70%);animation:cf-brasao-pulso 3s ease-in-out infinite;}
+.cf-brasao{position:absolute;left:46%;top:8.6%;width:30%;height:16%;transform:translate(-50%,-50%);border-radius:40% 40% 48% 48%;pointer-events:none;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,rgba(255,214,120,.18),transparent 70%);animation:cf-brasao-pulso 3s ease-in-out infinite;}
 @keyframes cf-brasao-pulso{0%,100%{opacity:.6;}50%{opacity:1;}}
 .cf-brasao::before{content:"";position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.95) 50%,transparent 70%);transform:translateX(-120%);animation:cf-brasao-luz var(--ciclo) infinite;}
 .cf-brasao::after{content:"";position:absolute;left:62%;top:18%;width:34%;aspect-ratio:1;transform:translate(-50%,-50%) scale(0);

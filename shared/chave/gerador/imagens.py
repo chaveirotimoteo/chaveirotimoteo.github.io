@@ -30,8 +30,33 @@ def ampliar(src):
     out=Image.fromarray(np.dstack([rgb,a[...,3]]).clip(0,255).astype('uint8'),'RGBA')
     return out.filter(ImageFilter.UnsharpMask(radius=1.4,percent=70,threshold=2))
 
+def tapar_buracos(im):
+    # o recorte da foto da frente deixou um buraco transparente no cromado,
+    # ao lado do brasão: preenche com o cromado em volta (difusão), só na
+    # metade de cima (embaixo o furo da argola é de verdade).
+    a=np.asarray(im).astype(float); al=a[...,3]
+    fora=Image.fromarray(((al<250)*255).astype("uint8")).copy()
+    from PIL import ImageDraw
+    ImageDraw.floodfill(fora,(0,0),128)               # 128 = fundo ligado à borda
+    f=np.asarray(fora)
+    buraco=(f==255); buraco[H//2:]=False
+    if not buraco.any(): return im
+    buraco=np.asarray(Image.fromarray((buraco*255).astype('uint8')).filter(ImageFilter.MaxFilter(7)))>0
+    buraco&=~(f==128)
+    rgb=a[...,:3].copy(); ok=~buraco&(al>200)
+    rgb[~ok]=0; w=ok.astype(float)
+    for _ in range(400):                              # difusão: média dos vizinhos válidos
+        s_=sum(np.roll(np.roll(rgb*w[...,None],dy,0),dx,1) for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)))
+        n_=sum(np.roll(np.roll(w,dy,0),dx,1) for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)))
+        m=buraco&(n_>0)
+        rgb[m]=s_[m]/n_[m][...,None]; w=np.where(m,1.0,w)
+    a[...,:3]=np.where(buraco[...,None],rgb,a[...,:3]); a[...,3]=np.where(buraco,255,al)
+    return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
+
 def plastico(src,dst,lados=True):
-    im=ampliar(src); a=np.asarray(im).astype(float)
+    im=ampliar(src)
+    if lados: im=tapar_buracos(im)
+    a=np.asarray(im).astype(float)
     rgb=a[...,:3]; al=a[...,3]
     lum=rgb.mean(-1); sat=rgb.max(-1)-rgb.min(-1)
     peso=np.clip((80-lum)/80,0,1)*np.clip((40-sat)/40,0,1)

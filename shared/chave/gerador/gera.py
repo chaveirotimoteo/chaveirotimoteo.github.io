@@ -40,7 +40,12 @@ f=lambda v:('%.2f'%v).rstrip('0').rstrip('.')
 ycss=lambda u:(1-u)*100         # brasão em cima
 hiPL=lambda u: float(np.interp(u,rows,[hi(r) for r in rows]))
 loPL=lambda u: max(float(np.interp(u,rows,[lo(r) for r in rows])),float(np.interp(u,[0,.04,.1,.2,.95,.985,1],[lo(r) for r in [0,.04,.1,.2,.95,.985,1]])))
-desce=lambda u: min(DESCE,0.45*(hi(u)-lo(u)))     # nas pontas desce menos
+def _ponta(u):
+    # nas pontas os lados não descem: senão os painéis inclinados sobravam
+    # para fora da ponta como "abas" pretas quando a chave deita
+    t=min(1,max(0,min((u-0.1)/0.1,(0.95-u)/0.09)))   # zero nas tiras da ponta (u<.1, u>.95)
+    return t*t*(3-2*t)
+desce=lambda u: min(DESCE,0.45*(hi(u)-lo(u)))*_ponta(u)
 desPL=lambda u: float(np.interp(u,rows,[desce(r) for r in rows]))
 EPS=1.2/T
 ALFA=np.asarray(Image.open(os.path.join(RAIZ,'shared','chave','frente-p.webp')).convert('RGBA'))[...,3]
@@ -122,17 +127,28 @@ def placa(pa,pb):
     # inclinam diferente.
     (xa,ya),(xb,yb)=pa,pb
     ua,ub=uy(ya),uy(yb)
-    dif=abs((top(ub)-top(ua))-(bot(ub)-bot(ua)))
-    n=max(1,math.ceil(dif/2.0))
+    # divide até a frente e as costas variarem em linha reta dentro de cada
+    # pedaço (e com a mesma inclinação): o skewX então acompanha sem degrau
+    def reto(t0,t1):
+        y0,y1=ya+(yb-ya)*t0,ya+(yb-ya)*t1; u0,u1=uy(y0),uy(y1); um_=uy((y0+y1)/2)
+        e1=abs(top(um_)-(top(u0)+top(u1))/2); e2=abs(bot(um_)-(bot(u0)+bot(u1))/2)
+        d=abs((top(u1)-top(u0))-(bot(u1)-bot(u0)))
+        return e1<0.6 and e2<0.6 and d<2.0
+    cortes=[0.0,1.0]; i=0
+    while i<len(cortes)-1:
+        t0,t1=cortes[i],cortes[i+1]
+        if not reto(t0,t1) and (t1-t0)*math.hypot(xb-xa,yb-ya)>0.6: cortes.insert(i+1,(t0+t1)/2)
+        else: i+=1
+    n=len(cortes)-1
     for k in range(n):
-        t0,t1=k/n,(k+1)/n
+        t0,t1=cortes[k],cortes[k+1]
         x0,y0=xa+(xb-xa)*t0,ya+(yb-ya)*t0; x1,y1=xa+(xb-xa)*t1,ya+(yb-ya)*t1
         u0,u1=uy(y0),uy(y1)
         ls=math.hypot(x1-x0,y1-y0)
         if ls<0.05: continue
         zt=(top(u0)+top(u1))/2; zb=(bot(u0)+bot(u1))/2; wz=max(1.0,zt-zb)
         inc=((top(u1)-top(u0))+(bot(u1)-bot(u0)))/2      # quanto a placa sobe de 0 a 1
-        sk=math.degrees(math.atan2(-inc,ls))
+        sk=math.degrees(math.atan2(inc,ls))
         L2=ls+1.2                                        # sobrepõe a vizinha: sem fresta
         xc,yc=(x0+x1)/2,(y0+y1)/2
         ang=math.degrees(math.atan2(-(x1-x0),y1-y0))     # +y local aponta do ponto 0 para o 1
@@ -166,9 +182,15 @@ for a,b in zip(rows_v[:-1],rows_v[1:]):
 casca()
 # --- frente: faixa + painéis laterais inclinados ---
 for a,b in zip(rows[:-1],rows[1:]):
+    um=(a+b)/2
+    if um<0.1 or um>0.95:
+        # pontas: uma tira só, da largura toda (os lados quase não descem);
+        # painéis laterais aqui sobravam para fora da ponta ao deitar
+        html.append(peca('cf-p',a,b,faixa))
+        continue
     cls='cf-p cf-brilho' if opaca(BAND[0],BAND[1],a,b) else 'cf-p'
     html.append(peca(cls,a,b,faixa,lr=(BAND[0],100-BAND[1])))
-    um=(a+b)/2; d=desce(um)*T
+    d=desce(um)*T
     for lado,(x0,x1) in (('e',(0,BAND[0])),('d',(BAND[1],100))):
         wpx=(x1-x0)/100*WPX
         ay=math.atan2(d,wpx)*(1 if lado=='e' else -1)

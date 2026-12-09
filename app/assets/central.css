@@ -47,7 +47,7 @@ body.is-home::after{background:
 .cf-p{outline:1px solid transparent;}
 /* Miolo: poucas camadas recolhidas (corpo.webp), só preenchem por dentro da casca. */
 .cf-c{transform:translateZ(var(--z));
-  background:url(../../shared/chave/corpo.webp?v=5) no-repeat;background-size:116px 288px;
+  background:url(../../shared/chave/corpo.webp?v=6) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
 /* Laterais: casca lisa de placas em pé (rotateY 90°) no contorno exato da
    foto, giradas (rotateZ) para seguir a curva e inclinadas (skewX) para
@@ -60,13 +60,13 @@ body.is-home::after{background:
    dos lados também inclinam para fora (rotateY). O scale compensa as
    inclinações: de frente, a foto fica exatamente igual. Sem mask nem filter:
    pesam muito no iPhone. */
-.cf-p,.cf-fx{transform:translateZ(var(--z)) rotateX(var(--a)) rotateY(var(--ay)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
-.cf-p{background:url(../../shared/chave/frente-p.webp?v=4) no-repeat;background-size:116px 288px;
+.cf-p,.cf-fx{transform:translateZ(var(--z)) rotateY(var(--ay)) rotateX(var(--a)) scale(var(--sx),var(--s));-webkit-backface-visibility:hidden;backface-visibility:hidden;}
+.cf-p{background:url(../../shared/chave/frente-p.webp?v=5) no-repeat;background-size:116px 288px;
   background-position:calc(-1 * var(--x)) calc(-1 * var(--y));}
-.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=4);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
+.cf-p.cf-v{background-image:url(../../shared/chave/verso-p.webp?v=5);transform:rotateY(180deg) translateZ(var(--z)) rotateX(var(--a)) scale(var(--sx),var(--s));}
 /* Reflexo que passa pela faixa (só onde a foto é opaca, para não vazar). */
 .cf-p.cf-brilho{
-  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=4) no-repeat;
+  background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,0) 44%,rgba(255,255,255,.42) 50%,rgba(255,255,255,0) 56%,transparent 60%) no-repeat,url(../../shared/chave/frente-p.webp?v=5) no-repeat;
   background-size:348px 288px,116px 288px;background-blend-mode:screen,normal;
   background-position:calc(-278.4px - var(--x)) calc(-1 * var(--y)),calc(-1 * var(--x)) calc(-1 * var(--y));
   animation:cf-reflexo var(--ciclo) infinite;}

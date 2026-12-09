@@ -58,6 +58,9 @@ def plastico(src,dst,lados=True):
     if lados: im=tapar_buracos(im)
     a=np.asarray(im).astype(float)
     rgb=a[...,:3]; al=a[...,3]
+    # contorno liso: o recorte da foto é serrilhado; borra e reafia o alfa
+    als=np.asarray(Image.fromarray(al.astype('uint8')).filter(ImageFilter.GaussianBlur(3))).astype(float)
+    al=np.clip((als-128)*3+128,0,255)
     lum=rgb.mean(-1); sat=rgb.max(-1)-rgb.min(-1)
     peso=np.clip((80-lum)/80,0,1)*np.clip((40-sat)/40,0,1)
     yy,xx=np.mgrid[0:H,0:W]

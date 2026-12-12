@@ -556,6 +556,51 @@
   });
   $('t-busca').addEventListener('input', renderBuscaTabela);
 
+  // ===== Orçamentos na planilha =====
+  // Todo orçamento gerado, de qualquer aparelho, vai para a aba "Orcamentos"
+  // da planilha dos socorros. Sem internet (ou se a planilha falhar) fica
+  // numa fila no aparelho e é reenviado depois; a planilha não duplica.
+  var KEY_FILA_ORC = 'orcamentos-fila';
+  var enviandoFila = false;
+
+  function quemUsa() {
+    try { return localStorage.getItem('reportar.nome') || localStorage.getItem('moto.tecnico') || ''; } catch (e) { return ''; }
+  }
+
+  function enviarFilaOrcamentos() {
+    if (enviandoFila || !navigator.onLine) return;
+    var fila = loadJson(KEY_FILA_ORC, []);
+    if (!fila.length) return;
+    enviandoFila = true;
+    var sessao = '';
+    try { sessao = localStorage.getItem('socorro-sessao') || ''; } catch (e) { sessao = ''; }
+    var o = fila[0];
+    fetch(SOCORRO_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'orcamento', sessao: sessao, orcamento: o }),
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      var resto = loadJson(KEY_FILA_ORC, []).filter(function (x) { return x.id !== o.id; });
+      // Recusado por dado inválido: tira da fila para não travar os outros.
+      if (j.ok || /sem (número|itens)/i.test(j.error || '')) saveJson(KEY_FILA_ORC, resto);
+      enviandoFila = false;
+      if (j.ok && resto.length) enviarFilaOrcamentos();
+    }).catch(function () { enviandoFila = false; });
+  }
+
+  function guardarNaPlanilha(registro) {
+    var o = JSON.parse(JSON.stringify(registro));
+    o.quem = quemUsa();
+    o.aparelho = (navigator.userAgent || '').slice(0, 160);
+    var fila = loadJson(KEY_FILA_ORC, []);
+    fila.push(o);
+    saveJson(KEY_FILA_ORC, fila.slice(-200));
+    enviarFilaOrcamentos();
+  }
+
+  window.addEventListener('online', enviarFilaOrcamentos);
+  setTimeout(enviarFilaOrcamentos, 3000);
+
   // ===== Gerar o orçamento =====
   function novoNumero(d) {
     var p = function (n) { return ('0' + n).slice(-2); };
@@ -600,6 +645,7 @@
       registro.tipo = 'orcamento';
       hist.unshift(registro);
       saveJson(KEY_HIST, hist.slice(0, MAX_HIST));
+      guardarNaPlanilha(registro);
       localStorage.removeItem(KEY_DRAFT);
       orc = novoRascunho();
       fillForm();

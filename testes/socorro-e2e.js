@@ -51,6 +51,7 @@ const ss = {
   getSheetByName: (n) => sheets[n] || null,
   insertSheet: (n) => (sheets[n] = new Sheet(n)),
   getName: () => 'Planilha teste',
+  getSheets: () => Object.values(sheets).map((sh) => ({ getName: () => sh.name })),
 };
 const files = {};
 const props = {};
@@ -398,6 +399,52 @@ function rows(name) {
   check('backend recusa livro desconhecido', estranho.ok === false);
   const intruso = JSON.parse(gas(JSON.stringify({ action: 'list', idToken: TOK('estranho@gmail.com'), livro: 'comercial' })));
   check('conta fora da lista não entra', intruso.ok === false && intruso.authFailed === true);
+
+  // ===== Planilha reorganizada à mão: colunas movidas, "id" minúsculo =====
+  const T = TOK('willliantimoteo@gmail.com');
+  const call = (o) => JSON.parse(gas(JSON.stringify(Object.assign({ idToken: T }, o))));
+  const inverteColunas = (sh) => { const w = sh.getLastColumn(); sh.d = sh.d.map((r) => { const o = []; for (let i = 0; i < w; i++) o.push(r[i] === undefined ? '' : r[i]); return o.reverse(); }); };
+  const COLS = vm.runInContext('COLUMNS', ctx);
+  // "id" escrito à mão em A, resto fora de ordem e um "ID" que o app criou
+  // no fim enquanto A1 estava vazio (registro b-2 tem ID só lá).
+  const mex = ['id'].concat(COLS.slice(1).reverse(), ['ID']);
+  const linhaMex = (v) => mex.map((h, i) => (i === 0 ? v.a || '' : i === mex.length - 1 ? v.fim || '' : v[h] !== undefined ? v[h] : ''));
+  sheets.Socorros.d = [mex.slice(),
+    linhaMex({ a: 'a-1', 'Cliente': 'Antigo A', 'Status': 'Pendente', 'Criado em': new Date() }),
+    linhaMex({ fim: 'b-2', 'Cliente': 'Só no fim', 'Status': 'Pendente', 'Criado em': new Date() })];
+  let lst = call({ action: 'list', livro: 'socorro' });
+  const porId = Object.fromEntries((lst.items || []).map((x) => [x.id, x]));
+  check('planilha mexida: lista acha "id" minúsculo e o ID do fim', lst.ok && porId['a-1'] && porId['a-1'].clienteNome === 'Antigo A' && porId['b-2'] && porId['b-2'].clienteNome === 'Só no fim', JSON.stringify(lst).slice(0, 200));
+  const fin = call({ action: 'setStatus', livro: 'socorro', id: 'b-2', status: 'Finalizado', data: { valorFinal: 90, formaPagamento: 'Pix' } });
+  const cSt = mex.indexOf('Status'), cVf = mex.indexOf('Valor final');
+  check('planilha mexida: finaliza registro com ID só no fim', fin.ok && sheets.Socorros.d[2][cSt] === 'Finalizado' && sheets.Socorros.d[2][cVf] === 90, JSON.stringify(fin));
+  const largura = sheets.Socorros.d[0].length;
+  const novo = call({ action: 'create', livro: 'socorro', data: { clienteNome: 'Novo Mexido', descricao: 'teste' } });
+  const ult = sheets.Socorros.d[sheets.Socorros.d.length - 1];
+  check('planilha mexida: novo registro sai nas colunas certas, sem coluna extra', novo.ok && sheets.Socorros.d[0].length === largura && ult[0] === novo.item.id && ult[mex.length - 1] === novo.item.id && ult[mex.indexOf('Cliente')] === 'Novo Mexido' && ult[mex.indexOf('Status')] === 'Pendente', JSON.stringify(sheets.Socorros.d[0].slice(-3)));
+
+  inverteColunas(sheets.Usuarios);
+  sheets.Usuarios.d[0] = sheets.Usuarios.d[0].map((h) => (h === 'E-mail' ? 'email' : h));
+  check('Usuarios com colunas movidas: login continua', call({ action: 'list', livro: 'socorro' }).ok === true);
+  const us = call({ action: 'saveUser', livro: 'socorro', data: { email: 'novo@gmail.com', nome: 'Novo', perfil: 'Técnico' } });
+  const uRow = rows('Usuarios').find((x) => x['email'] === 'novo@gmail.com');
+  check('Usuarios com colunas movidas: cadastro vai nas colunas certas', us.ok && uRow && uRow['Nome'] === 'Novo' && uRow['Perfil'] === 'Técnico' && uRow['Ativo'] === 'Sim', JSON.stringify(uRow));
+
+  inverteColunas(sheets.Orcamentos);
+  const orcMex = { id: 'mex-1', numero: '261212-0900-TT', nome: 'Cliente Mexido', total: 77, itens: [{ desc: 'Cópia', qtd: 1, valor: 77 }] };
+  gas(JSON.stringify({ action: 'orcamento', orcamento: orcMex }));
+  gas(JSON.stringify({ action: 'orcamento', orcamento: orcMex }));
+  const om = rows('Orcamentos').filter((x) => x['ID'] === 'mex-1');
+  check('Orcamentos com colunas movidas: grava certo e não duplica', om.length === 1 && om[0]['Cliente'] === 'Cliente Mexido' && om[0]['Total'] === 77, JSON.stringify(om));
+
+  inverteColunas(sheets.Reportes);
+  gas(JSON.stringify({ action: 'reportar', reporte: { funcao: 'Outro', relato: 'relato mexido' } }));
+  const rm = rows('Reportes').filter((x) => x['Relato'] === 'relato mexido');
+  check('Reportes com colunas movidas: grava certo', rm.length === 1 && rm[0]['Situação'] === 'Novo' && rm[0]['Função'] === 'Outro', JSON.stringify(rm));
+
+  const dg = ctx.diag().s;
+  check('diagnóstico mostra as abas e aponta o "id" repetido', /Aba "Socorros"/.test(dg) && /título repetido: "ID"/.test(dg) && /Escrita diferente, mas funciona: "id"/.test(dg) && /\[OK\] Aba "Orcamentos"/.test(dg), dg);
+  console.log('\n' + dg + '\n');
 
   check('sem erros de JavaScript na página', errs.length === 0, errs.join(' | '));
   console.log(results.join('\n'));

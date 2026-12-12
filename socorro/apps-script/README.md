@@ -259,3 +259,25 @@ observações, quem fez, e-mail de quem estava logado, aparelho e ID.
 Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
 Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
 `Versão implantada: 2026-12-12-1`.
+
+## Colunas pelo título, em todas as abas (versão 2026-12-12-2)
+
+Todas as abas (Socorros, Comercial, Usuarios, Reportes e Orcamentos) agora
+são lidas e gravadas pelo **título** da coluna. Pode mover colunas à vontade
+em qualquer aba, inclusive o ID, que não precisa mais ficar na coluna A.
+
+- Na comparação dos títulos não contam maiúsculas, acentos, espaços e
+  sinais: "id" vale "ID", "Email" vale "E-mail". O que **não pode** é trocar
+  o título por outra palavra, nem mudar o nome das abas.
+- Se faltar uma coluna, o app cria no fim, com o título padrão. Na aba
+  Usuarios ele não cria nada: se E-mail/Nome/Perfil/Ativo não forem achados
+  pelo título, volta a ler na ordem A, B, C, D (como antes).
+- Se o ID aparecer em duas colunas (ex.: "id" em A e "ID" no fim), o app
+  procura nas duas e grava nas duas: nenhum registro some.
+- `URL_DO_APP?diag=1` agora confere as abas: mostra as colunas de cada uma,
+  títulos repetidos, colunas sem título, colunas que faltam, linhas sem ID e
+  quantos administradores ativos existem. Só lê, não muda nada.
+
+Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
+Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
+`Versão implantada: 2026-12-12-2` e a parte "Abas da planilha".

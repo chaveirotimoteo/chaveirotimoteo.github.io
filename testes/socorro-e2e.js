@@ -291,6 +291,18 @@ function rows(name) {
   await po.waitForTimeout(1200);
   orcs = rows('Orcamentos');
   check('fila reenviada ao voltar a internet, sem duplicar', orcs.length === 2 && orcs[1]['Número'] === 999 && (await po.evaluate(() => localStorage.getItem('orcamentos-fila'))) === '[]', orcs.length + ' linhas');
+  // Apps Script ainda antigo: o orçamento espera e a lista avisa.
+  await po.route('https://script.google.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: false, authFailed: true, error: 'Login inválido' }) }));
+  await po.evaluate((r) => localStorage.setItem('orcamentos-fila', JSON.stringify([Object.assign({}, r, { id: 'velho-1', numero: '888' })])), reg);
+  await po.evaluate(() => { location.hash = '#orcamentos'; });
+  await po.waitForTimeout(300);
+  await po.click('#h-fila-enviar');
+  await po.waitForTimeout(800);
+  check('com Apps Script antigo, a lista avisa o orçamento pendente', await po.isVisible('#h-fila') && /ainda não foi atualizada/.test(await po.textContent('#h-fila')), await po.textContent('#h-fila'));
+  await po.unroute('https://script.google.com/**');
+  await po.click('#h-fila-enviar');
+  await po.waitForTimeout(800);
+  check('depois de atualizar, "Tentar agora" envia e o aviso some', await po.isHidden('#h-fila') && rows('Orcamentos').some((x) => x['Número'] === 888));
   const orcVazio = JSON.parse(gas(JSON.stringify({ action: 'orcamento', orcamento: { id: 'x', numero: '1', itens: [] } })));
   check('orçamento sem itens é recusado', !orcVazio.ok);
   await po.close();

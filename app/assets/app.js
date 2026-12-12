@@ -175,7 +175,7 @@
 
     if (name === '') renderHome();
     if (name === 'orcamento') openOrcamento();
-    if (name === 'orcamentos') renderHistorico();
+    if (name === 'orcamentos') { renderHistorico(); atualizarAvisoFila(); }
     if (name === 'recibo') openRecibo();
   }
 
@@ -567,25 +567,67 @@
     try { return localStorage.getItem('reportar.nome') || localStorage.getItem('moto.tecnico') || ''; } catch (e) { return ''; }
   }
 
+  var KEY_FILA_ERRO = 'orcamentos-fila-erro';
+
   function enviarFilaOrcamentos() {
-    if (enviandoFila || !navigator.onLine) return;
+    if (enviandoFila) return;
     var fila = loadJson(KEY_FILA_ORC, []);
-    if (!fila.length) return;
+    if (!fila.length) { atualizarAvisoFila(); return; }
+    if (!navigator.onLine) { anotarErroFila('Sem internet agora.'); return; }
     enviandoFila = true;
     var sessao = '';
     try { sessao = localStorage.getItem('socorro-sessao') || ''; } catch (e) { sessao = ''; }
     var o = fila[0];
+    // Prazo de 25 s: uma tentativa presa não pode travar as próximas.
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var prazo = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
     fetch(SOCORRO_API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'orcamento', sessao: sessao, orcamento: o }),
+      signal: ctrl ? ctrl.signal : undefined,
     }).then(function (r) { return r.json(); }).then(function (j) {
       var resto = loadJson(KEY_FILA_ORC, []).filter(function (x) { return x.id !== o.id; });
-      // Recusado por dado inválido: tira da fila para não travar os outros.
-      if (j.ok || /sem (número|itens)/i.test(j.error || '')) saveJson(KEY_FILA_ORC, resto);
+      if (j.ok) {
+        saveJson(KEY_FILA_ORC, resto);
+        anotarErroFila('');
+      } else if (/sem (número|itens)/i.test(j.error || '')) {
+        // Recusado por dado inválido: tira da fila para não travar os outros.
+        saveJson(KEY_FILA_ORC, resto);
+      } else {
+        // Apps Script antigo (não conhece a ação) responde como falta de login.
+        anotarErroFila(j.authFailed ? 'A planilha ainda não foi atualizada para receber orçamentos.' : (j.error || 'A planilha recusou.'));
+      }
+      return j.ok && resto.length;
+    }).catch(function () {
+      anotarErroFila('Não foi possível falar com a planilha agora.');
+      return false;
+    }).then(function (continuar) {
+      clearTimeout(prazo);
       enviandoFila = false;
-      if (j.ok && resto.length) enviarFilaOrcamentos();
-    }).catch(function () { enviandoFila = false; });
+      atualizarAvisoFila();
+      if (continuar) enviarFilaOrcamentos();
+    });
+  }
+
+  function anotarErroFila(msg) {
+    try { if (msg) localStorage.setItem(KEY_FILA_ERRO, msg); else localStorage.removeItem(KEY_FILA_ERRO); } catch (e) { /* modo privado */ }
+    atualizarAvisoFila();
+  }
+
+  // Aviso na lista de orçamentos: o que ainda não chegou na planilha.
+  function atualizarAvisoFila() {
+    var box = $('h-fila');
+    if (!box) return;
+    var n = loadJson(KEY_FILA_ORC, []).length;
+    if (!n) { box.hidden = true; box.innerHTML = ''; return; }
+    var erro = '';
+    try { erro = localStorage.getItem(KEY_FILA_ERRO) || ''; } catch (e) { erro = ''; }
+    box.hidden = false;
+    box.innerHTML = '<div><b>' + n + (n === 1 ? ' orçamento ainda não chegou' : ' orçamentos ainda não chegaram') + ' na planilha.</b> ' +
+      'Ficam guardados neste aparelho e sobem sozinhos.' + (erro ? '<br><span class="fila-erro">' + escapeHtml(erro) + '</span>' : '') + '</div>' +
+      '<button type="button" class="btn secondary" id="h-fila-enviar"' + (enviandoFila ? ' disabled' : '') + '>' + (enviandoFila ? 'Enviando...' : 'Tentar agora') + '</button>';
+    $('h-fila-enviar').onclick = enviarFilaOrcamentos;
   }
 
   function guardarNaPlanilha(registro) {
@@ -600,6 +642,9 @@
 
   window.addEventListener('online', enviarFilaOrcamentos);
   setTimeout(enviarFilaOrcamentos, 3000);
+  // Enquanto a Central estiver aberta, tenta de novo a cada 2 minutos.
+  setInterval(enviarFilaOrcamentos, 120000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFilaOrcamentos(); });
 
   // ===== Gerar o orçamento =====
   function novoNumero(d) {

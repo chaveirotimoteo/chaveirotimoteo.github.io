@@ -263,6 +263,38 @@ function rows(name) {
   const vazio = JSON.parse(gas(JSON.stringify({ action: 'reportar', reporte: { funcao: 'Outro', relato: '' } })));
   check('relato vazio é recusado', !vazio.ok);
 
+  // ===== Orçamento da Central vai para a aba Orcamentos =====
+  const po = await c.newPage();
+  po.on('pageerror', (e) => errs.push(e.message));
+  await po.goto(BASE + '/app/#orcamento');
+  await po.waitForTimeout(500);
+  await po.click('#o-local button[data-value="Externo"]');
+  await po.click('#o-categoria button[data-value="Residencial"]');
+  await po.fill('#o-nome', 'Maria Orçamento');
+  await po.fill('#o-whats', '19981234567');
+  await po.click('#o-add-item');
+  await po.fill('#o-itens textarea', 'Troca de segredo');
+  await (await po.$$('#o-itens input'))[1].fill('180');
+  await po.click('#o-gerar');
+  await po.waitForSelector('#modal-enviar:not([hidden])', { timeout: 5000 }).catch(() => {});
+  await po.waitForTimeout(800);
+  let orcs = rows('Orcamentos');
+  check('orçamento gravado na aba Orcamentos', orcs.length === 1 && orcs[0]['Cliente'] === 'Maria Orçamento' && orcs[0]['Total'] === 180 && orcs[0]['Local'] === 'Externo' && /Troca de segredo/.test(orcs[0]['Itens']), JSON.stringify(orcs[0]));
+  check('fila do aparelho esvaziada', (await po.evaluate(() => localStorage.getItem('orcamentos-fila'))) === '[]');
+  // Sem internet: fica na fila e vai quando volta, sem duplicar.
+  await c.setOffline(true);
+  await po.evaluate(() => window.dispatchEvent(new Event('offline')));
+  const reg = await po.evaluate(() => JSON.parse(localStorage.getItem('orcamentos'))[0]);
+  await po.evaluate((r) => { const f = [Object.assign({}, r, { id: 'off-1', numero: '999' }), r]; localStorage.setItem('orcamentos-fila', JSON.stringify(f)); }, reg);
+  await c.setOffline(false);
+  await po.evaluate(() => window.dispatchEvent(new Event('online')));
+  await po.waitForTimeout(1200);
+  orcs = rows('Orcamentos');
+  check('fila reenviada ao voltar a internet, sem duplicar', orcs.length === 2 && orcs[1]['Número'] === 999 && (await po.evaluate(() => localStorage.getItem('orcamentos-fila'))) === '[]', orcs.length + ' linhas');
+  const orcVazio = JSON.parse(gas(JSON.stringify({ action: 'orcamento', orcamento: { id: 'x', numero: '1', itens: [] } })));
+  check('orçamento sem itens é recusado', !orcVazio.ok);
+  await po.close();
+
   // Finalizar o registro antigo (colunas novas acrescentadas depois)
   await p.click('.service-card >> text=Cliente Antigo');
   await p.click('#detail-body button[data-action="finalizar"]');

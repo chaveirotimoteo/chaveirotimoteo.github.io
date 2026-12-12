@@ -226,7 +226,8 @@ reaproveitá-las a partir dali.
 - Ação `reportar`: grava na aba **Reportes** (criada sozinha) data, função,
   relato, nome, e-mail de quem estava logado, página e aparelho. É a única
   ação sem login (vem também da tabela e da moto), com limite de 40 relatos
-  a cada 10 minutos. Use a coluna "Situação" para marcar o que já resolveu.
+  a cada 10 minutos (hoje há também a ação `orcamento`, abaixo). Use a coluna
+  "Situação" para marcar o que já resolveu.
 
 Depois de colar o Code.gs novo: **Implantar › Gerenciar implantações ›
 editar › Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1`
@@ -239,3 +240,22 @@ chaves, controles, baterias). Fica na coluna nova **Material usado**, criada
 sozinha, aparece no detalhe e pode ser corrigido pelo administrador.
 Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
 Nova versão**, e confira `?diag=1` → `Versão implantada: 2026-12-05-4`.
+
+## Orçamentos da Central (versão 2026-12-12-1)
+
+Todo orçamento gerado na Central, **de qualquer aparelho**, vai para a aba
+**Orcamentos** (criada sozinha no primeiro orçamento): data, número,
+cliente, WhatsApp, endereço, referência, local, tipo, veículo, placa, itens
+(um por linha, com valor), desconto, total, pagamento, prazo, validade,
+observações, quem fez, e-mail de quem estava logado, aparelho e ID.
+
+- Ação `orcamento`: sem login (a Central não pede login), com limite de 60
+  a cada 10 minutos. Não duplica: o app reenvia o que ficou sem resposta.
+- Sem internet, o orçamento fica numa fila no aparelho e sobe sozinho quando
+  a conexão volta (ou na próxima vez que a Central abrir).
+- Os relatos de **Técnico** e **Recibo** agora chegam com a função certa na
+  aba Reportes (antes caíam como "Outro").
+
+Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
+Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
+`Versão implantada: 2026-12-12-1`.

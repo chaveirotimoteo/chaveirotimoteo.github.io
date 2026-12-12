@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-05-4';
+var CODE_VERSION = '2026-12-12-1';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -186,6 +186,12 @@ function handleRequest(e) {
     // o relato sai com o nome de quem mandou.
     if (body.action === 'reportar') {
       return jsonOut({ ok: true, id: salvarReporte(body.reporte || {}, body.sessao) });
+    }
+
+    // Orçamentos gerados na Central, de qualquer aparelho: também sem login
+    // (a Central não pede login). Se houver sessão, sai com o e-mail.
+    if (body.action === 'orcamento') {
+      return jsonOut({ ok: true, id: salvarOrcamento(body.orcamento || {}, body.sessao) });
     }
 
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
@@ -727,7 +733,7 @@ function buscarPlaca(placa) {
 
 var REPORTES_SHEET = 'Reportes';
 var REPORTES_COLUMNS = ['Data', 'Função', 'Relato', 'Quem', 'Usuário (login)', 'Página', 'Aparelho', 'Situação'];
-var REPORTES_FUNCOES = ['Orçamento', 'Tabela de preços', 'Serviços', 'Socorros', 'Frota (moto)', 'Outro'];
+var REPORTES_FUNCOES = ['Orçamento', 'Tabela de preços', 'Serviços', 'Socorros', 'Frota (moto)', 'Técnico', 'Recibo', 'Outro'];
 
 function salvarReporte(r, sessao) {
   var funcao = REPORTES_FUNCOES.indexOf(r.funcao) >= 0 ? r.funcao : 'Outro';
@@ -769,6 +775,75 @@ function salvarReporte(r, sessao) {
     lock.releaseLock();
   }
   return true;
+}
+
+// ===================== Orçamentos (Central) =====================
+
+var ORCAMENTOS_SHEET = 'Orcamentos';
+var ORCAMENTOS_COLUMNS = ['Data', 'Número', 'Cliente', 'WhatsApp', 'Endereço', 'Referência', 'Local', 'Tipo',
+  'Veículo', 'Placa', 'Itens', 'Desconto', 'Total', 'Pagamento', 'Prazo', 'Validade (dias)', 'Observações',
+  'Quem', 'Usuário (login)', 'Aparelho', 'ID'];
+
+function salvarOrcamento(o, sessao) {
+  var id = String(o.id || '').slice(0, 40);
+  var numero = String(o.numero || '').slice(0, 30);
+  if (!id || !numero) throw new Error('Orçamento sem número.');
+  var itens = Array.isArray(o.itens) ? o.itens.slice(0, 60) : [];
+  if (!itens.length) throw new Error('Orçamento sem itens.');
+
+  // Freio contra abuso (sem login): no máximo 60 a cada 10 minutos.
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get('orcamentos-10min') || 0);
+  if (n >= 60) throw new Error('Muitos orçamentos agora. Tente de novo em alguns minutos.');
+  cache.put('orcamentos-10min', String(n + 1), 600);
+
+  var usuario = '';
+  if (sessao) {
+    try { usuario = lerSessao(sessao).email; } catch (e) { usuario = ''; }
+  }
+  function seguro(v, max) {
+    var s = String(v == null ? '' : v).slice(0, max || 300);
+    return /^[=+\-@]/.test(s) ? "'" + s : s;
+  }
+  function num(v) { var x = Number(v); return isFinite(x) ? Math.round(x * 100) / 100 : 0; }
+  var linhasItens = itens.map(function (it) {
+    var q = num(it.qtd) || 1;
+    return (q !== 1 ? q + ' x ' : '') + String(it.desc || '').slice(0, 200) + ' — R$ ' + num(it.valor).toFixed(2).replace('.', ',');
+  }).join('\n');
+  var v = o.veiculo || {};
+  var veiculo = [v.tipo, v.marca, v.modelo, v.ano].filter(function (x) { return x; }).join(' ');
+  var pag = Array.isArray(o.pagamento) ? o.pagamento.join(', ') : String(o.pagamento || '');
+  var quando = new Date(o.criadoEm);
+  if (isNaN(quando.getTime())) quando = new Date();
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(ORCAMENTOS_SHEET);
+    if (!sheet) {
+      sheet = ss.insertSheet(ORCAMENTOS_SHEET);
+      sheet.appendRow(ORCAMENTOS_COLUMNS);
+      sheet.setFrozenRows(1);
+    }
+    // O app reenvia o que não teve resposta (sem internet): não duplica.
+    var ultima = sheet.getLastRow();
+    if (ultima > 1) {
+      var desde = Math.max(2, ultima - 499);
+      var ids = sheet.getRange(desde, ORCAMENTOS_COLUMNS.length, ultima - desde + 1, 1).getValues();
+      for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) return id;
+    }
+    sheet.appendRow([
+      quando, seguro(numero, 30), seguro(o.nome, 120), seguro(o.whats, 30), seguro(o.endereco, 200),
+      seguro(o.referencia, 200), seguro(o.local, 20), seguro(o.categoria, 20), seguro(veiculo, 120),
+      seguro(v.placa, 10), seguro(linhasItens, 5000), num(o.desconto), num(o.total), seguro(pag, 120),
+      seguro(o.prazo, 120), num(o.validadeDias), seguro(o.obs, 1000), seguro(o.quem, 60), usuario,
+      seguro(o.aparelho, 160), id,
+    ]);
+  } finally {
+    lock.releaseLock();
+  }
+  return id;
 }
 
 function getOrCreateFolder(name) {

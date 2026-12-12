@@ -9,7 +9,7 @@ A raiz do site abre a **Central** (`/app/`), a tela inicial com todos os apps:
 | Serviços | `/socorro/?livro=comercial` | Serviços do horário comercial (aba `Comercial` da planilha) |
 | Socorros | `/socorro/` | Atendimentos fora do horário (aba `Socorros`) |
 | Controle da frota | `/moto/` | Diário, abastecimento, manutenção e ocorrências da moto |
-| Orçamentos enviados | `/app/#orcamentos` | Histórico de orçamentos deste aparelho |
+| Orçamentos enviados | `/app/#orcamentos` | Histórico de orçamentos deste aparelho (todos, de qualquer aparelho, também vão para a aba `Orcamentos` da planilha dos socorros) |
 
 Cada app tem um botão de casinha no topo que volta para a Central.
 

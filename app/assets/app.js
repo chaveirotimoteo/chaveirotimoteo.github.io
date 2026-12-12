@@ -250,8 +250,20 @@
     };
   }
 
+  // Impressão digital de um orçamento (cliente + itens), para reconhecer um
+  // rascunho que é só a cópia do orçamento que acabou de ser gerado.
+  var KEY_ULTIMO_GERADO = 'orcamento-ultimo-gerado';
+  function assinatura(o) {
+    return JSON.stringify([String(o.nome || '').trim(), whatsNumber(o.whats), (o.itens || []).map(function (i) { return [String(i.desc || '').trim(), Number(i.valor) || 0]; })]);
+  }
+
   function openOrcamento() {
-    orc = Object.assign(novoRascunho(), loadJson(KEY_DRAFT, null) || {});
+    var rasc = loadJson(KEY_DRAFT, null);
+    var ultimo = '';
+    try { ultimo = localStorage.getItem(KEY_ULTIMO_GERADO) || ''; } catch (e) { ultimo = ''; }
+    // Rascunho igual ao último orçamento gerado: já foi enviado, começa limpo.
+    if (rasc && ultimo && assinatura(rasc) === ultimo) { rasc = null; localStorage.removeItem(KEY_DRAFT); }
+    orc = Object.assign(novoRascunho(), rasc || {});
     // Rascunhos antigos guardavam o pagamento como texto livre.
     if (!Array.isArray(orc.pagamento)) orc.pagamento = [];
     if (!orc.veiculo) orc.veiculo = novoRascunho().veiculo;
@@ -304,10 +316,12 @@
 
   function fillForm() {
     marcarAtendimento();
+    var meuOrc = orc;
     veiculoForm = window.Veiculo.montar($('o-veiculo'), {
       valor: orc.veiculo,
       buscar: buscarPlaca,
-      aoMudar: function (v) { orc.veiculo = v; salvarRascunho(); },
+      // Busca de placa que termina depois de trocar de orçamento não mexe no novo.
+      aoMudar: function (v) { if (meuOrc !== orc) return; orc.veiculo = v; salvarRascunho(); },
     });
     $('o-nome').value = orc.nome;
     $('o-whats').value = orc.whats;
@@ -647,9 +661,21 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) enviarFilaOrcamentos(); });
 
   // ===== Gerar o orçamento =====
+  function codigoAparelho() {
+    var c = '';
+    try { c = localStorage.getItem('aparelho-codigo') || ''; } catch (e) { c = ''; }
+    if (!/^[A-Z2-9]{2}$/.test(c)) {
+      var letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      c = letras[Math.floor(Math.random() * 32)] + letras[Math.floor(Math.random() * 32)];
+      try { localStorage.setItem('aparelho-codigo', c); } catch (e) { /* modo privado */ }
+    }
+    return c;
+  }
+
   function novoNumero(d) {
     var p = function (n) { return ('0' + n).slice(-2); };
-    var base = String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+    // Código do aparelho no fim: dois aparelhos no mesmo minuto não repetem.
+    var base = String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '-' + codigoAparelho();
     // Dois orçamentos no mesmo minuto ganham um sufixo para não repetir o número.
     var usados = loadJson(KEY_HIST, []).map(function (o) { return o.numero; });
     var numero = base, n = 2;
@@ -691,7 +717,12 @@
       hist.unshift(registro);
       saveJson(KEY_HIST, hist.slice(0, MAX_HIST));
       guardarNaPlanilha(registro);
+      // Formulário limpo para o próximo cliente. Tira o foco antes: o
+      // teclado do iPhone confirma o texto do campo ao sair e regravaria o
+      // rascunho com os dados deste cliente.
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       localStorage.removeItem(KEY_DRAFT);
+      try { localStorage.setItem(KEY_ULTIMO_GERADO, assinatura(registro)); } catch (e) { /* modo privado */ }
       orc = novoRascunho();
       fillForm();
       abrirEnvio(registro, blob);
@@ -731,6 +762,9 @@
     if (urlAtual) URL.revokeObjectURL(urlAtual);
     urlAtual = URL.createObjectURL(blob);
 
+    // Com o WhatsApp do cliente: envio em 2 passos (conversa, depois o PDF).
+    if (whatsNumber(o.whats)) return abrirEnvioDireto(o, blob, file, podeCompartilhar, nome);
+
     // Sem WhatsApp (o recibo permite): o WhatsApp abre para escolher a conversa.
     var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
     var meta = [o.nome || (recibo ? 'Sem nome do cliente' : ''), o.whats ? formatPhone(o.whats) : ''].filter(Boolean);
@@ -763,6 +797,60 @@
             if (err2 && err2.name === 'AbortError') return;
             setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
           });
+        });
+      });
+    }
+    openModal($('modal-enviar'));
+  }
+
+  // ===== Envio em 2 passos para o número do cliente =====
+  // O WhatsApp não deixa um site anexar arquivo já escolhendo o contato.
+  // Passo 1 abre a conversa do número do cliente com a mensagem (a conversa
+  // vai para o topo); passo 2 manda o PDF pelo compartilhar do celular, onde
+  // o cliente aparece entre os primeiros.
+  function abrirEnvioDireto(o, blob, file, podeCompartilhar, nome) {
+    var recibo = o.tipo === 'recibo';
+    var texto = recibo ? mensagemRecibo(o) : mensagemWhats(o);
+    var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
+    var body = $('enviar-body');
+    body.innerHTML =
+      '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
+        '<div class="pdf-name">' + escapeHtml(nome) + '</div>' +
+        '<div class="pdf-meta">' + escapeHtml([o.nome, formatPhone(o.whats)].filter(Boolean).join(' · ')) + ' · <b>' + money.format(o.total) + '</b></div>' +
+      '</div></div>' +
+      '<div class="msg-previa">' + escapeHtml(texto).replace(/\n/g, '<br>') + '</div>' +
+      '<div class="passos-envio">' +
+        '<a class="btn whats" id="env-passo1" href="' + wa + '" target="_blank" rel="noopener"><span class="passo-n">1</span>Abrir conversa do cliente</a>' +
+        '<p class="hint" id="env-dica1">Abre o WhatsApp no número do cliente com a mensagem acima: toque em enviar e volte para cá.</p>' +
+        (podeCompartilhar
+          ? '<button class="btn secondary" id="env-passo2" type="button"><span class="passo-n">2</span>Enviar o PDF</button>' +
+            '<p class="hint" id="env-dica2">Escolha o WhatsApp e a conversa do cliente (fica entre as primeiras).</p>'
+          : '<a class="btn secondary" id="env-passo2" href="' + urlAtual + '" download="' + escapeHtml(nome) + '"><span class="passo-n">2</span>Baixar o PDF</a>' +
+            '<p class="hint" id="env-dica2">Neste aparelho o PDF não vai direto: baixe e anexe na conversa (clipe › Documento).</p>') +
+      '</div>' +
+      '<div class="btn-row two">' +
+        '<a class="btn secondary" href="' + urlAtual + '" target="_blank" rel="noopener">Ver PDF</a>' +
+        '<a class="btn secondary" href="' + urlAtual + '" download="' + escapeHtml(nome) + '">Baixar PDF</a>' +
+      '</div>' +
+      '<div id="env-status"></div>';
+
+    // Depois do passo 1, o passo 2 vira o botão principal.
+    function irParaPasso2() {
+      var b1 = $('env-passo1'), b2 = $('env-passo2');
+      if (!b1 || !b2) return;
+      b1.className = 'btn secondary';
+      b1.innerHTML = '<span class="passo-n">1</span>Abrir a conversa de novo';
+      b2.className = 'btn whats';
+      $('env-dica1').hidden = true;
+    }
+    $('env-passo1').addEventListener('click', function () { setTimeout(irParaPasso2, 400); });
+
+    if (podeCompartilhar) {
+      $('env-passo2').addEventListener('click', function () {
+        // Só o arquivo: a mensagem já foi no passo 1.
+        navigator.share({ files: [file], title: (recibo ? 'Recibo ' : 'Orçamento ') + o.numero }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
         });
       });
     }

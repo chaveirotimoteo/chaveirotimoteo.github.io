@@ -217,4 +217,8 @@ body .tiles .tile:last-child:nth-child(even){grid-column:1 / -1;flex-direction:r
   background:rgba(224,182,63,.10);border:1px solid rgba(224,182,63,.35);font-size:.86rem;line-height:1.35;}
 .fila-aviso .btn{width:auto;flex:none;padding:8px 12px;margin:0;font-size:.82rem;}
 .fila-erro{opacity:.75;font-size:.8rem;}
-.btn[aria-disabled="true"]{opacity:.55;pointer-events:none;}
+/* Envio em 2 passos */
+.passos-envio{display:flex;flex-direction:column;gap:2px;margin:4px 0 6px;}
+.passos-envio .hint{margin:4px 2px 10px;}
+.passo-n{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:9px;border-radius:50%;font-size:.8rem;font-weight:800;
+  background:rgba(0,0,0,.18);border:1px solid currentColor;vertical-align:-3px;}

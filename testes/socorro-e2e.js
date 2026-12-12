@@ -86,8 +86,7 @@ const ctx = {
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   DriveApp: {
     getFoldersByName: () => ({ hasNext: () => false }),
-    createFolder: (n) => ({ createFile: (blob) => { const id = 'f' + crypto.randomBytes(14).toString('hex'); files[id] = Object.assign({ folder: n }, blob); return { getId: () => id, setSharing: (a, p) => { files[id].sharing = a + '/' + p; } }; } }),
-    Access: { ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' }, Permission: { VIEW: 'VIEW' },
+    createFolder: (n) => ({ createFile: (blob) => { const id = 'f' + crypto.randomBytes(14).toString('hex'); files[id] = blob; return { getId: () => id }; } }),
     getFileById: (id) => ({ getBlob: () => ({ getContentType: () => files[id].mime, getBytes: () => files[id].bytes }) }),
     getRootFolder: () => ({}),
   },
@@ -279,11 +278,12 @@ function rows(name) {
   await po.click('#o-gerar');
   await po.waitForSelector('#modal-enviar:not([hidden])', { timeout: 5000 }).catch(() => {});
   await po.waitForTimeout(800);
-  await po.waitForFunction(() => { const b = document.getElementById('env-direto'); return b && b.getAttribute('href'); }, null, { timeout: 5000 }).catch(() => {});
-  const hrefDireto = await po.getAttribute('#env-direto', 'href');
-  check('"Enviar no WhatsApp" vai direto para o número do cliente com o link do PDF', /^https:\/\/wa\.me\/5519981234567\?text=/.test(hrefDireto || '') && /drive\.google\.com%2Ffile%2Fd%2F/.test(hrefDireto || ''), hrefDireto);
-  const pdfs = Object.values(files).filter((f) => f.folder === 'Orçamentos - PDF');
-  check('PDF guardado no Drive, visível só para quem tem o link', pdfs.length === 1 && pdfs[0].sharing === 'ANYONE_WITH_LINK/VIEW' && String(pdfs[0].mime) === 'application/pdf');
+  const passo1 = await po.getAttribute('#env-passo1', 'href');
+  check('passo 1 abre a conversa do número do cliente com a mensagem', /^https:\/\/wa\.me\/5519981234567\?text=.*or%C3%A7amento/.test(passo1 || ''), passo1);
+  check('passo 2 manda o PDF (arquivo, não link)', await po.isVisible('#env-passo2') && !/drive\.google/.test(await po.innerHTML('#enviar-body')));
+  await po.evaluate(() => { const a = document.getElementById('env-passo1'); a.addEventListener('click', (e) => e.preventDefault()); a.click(); });
+  await po.waitForTimeout(600);
+  check('depois do passo 1, o passo 2 vira o botão principal', (await po.getAttribute('#env-passo2', 'class')).includes('whats') && !(await po.getAttribute('#env-passo1', 'class')).includes('whats'));
   check('número do orçamento leva o código do aparelho', /^\d{6}-\d{4}-[A-Z2-9]{2}$/.test(await po.evaluate(() => JSON.parse(localStorage.getItem('orcamentos'))[0].numero)));
   check('formulário limpo depois de gerar', (await po.inputValue('#o-nome')) === '' && (await po.inputValue('#o-whats')) === '');
   await po.evaluate(() => { const h = JSON.parse(localStorage.getItem('orcamentos'))[0]; localStorage.setItem('orcamento-rascunho', JSON.stringify(h)); location.hash = '#home'; });
@@ -293,7 +293,7 @@ function rows(name) {
   check('rascunho que é cópia do orçamento já gerado não volta', (await po.inputValue('#o-nome')) === '');
   await po.evaluate(() => { location.hash = '#home'; });
   let orcs = rows('Orcamentos');
-  check('orçamento gravado na aba Orcamentos, com o link do PDF', orcs.length === 1 && orcs[0]['Cliente'] === 'Maria Orçamento' && orcs[0]['Total'] === 180 && /drive\.google\.com/.test(orcs[0]['PDF']) && orcs[0]['Local'] === 'Externo' && /Troca de segredo/.test(orcs[0]['Itens']), JSON.stringify(orcs[0]));
+  check('orçamento gravado na aba Orcamentos', orcs.length === 1 && orcs[0]['Cliente'] === 'Maria Orçamento' && orcs[0]['Total'] === 180 && orcs[0]['Local'] === 'Externo' && /Troca de segredo/.test(orcs[0]['Itens']), JSON.stringify(orcs[0]));
   check('fila do aparelho esvaziada', (await po.evaluate(() => localStorage.getItem('orcamentos-fila'))) === '[]');
   // Sem internet: fica na fila e vai quando volta, sem duplicar.
   await c.setOffline(true);

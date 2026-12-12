@@ -762,10 +762,8 @@
     if (urlAtual) URL.revokeObjectURL(urlAtual);
     urlAtual = URL.createObjectURL(blob);
 
-    // Orçamento com WhatsApp: vai direto para a conversa do cliente, com o
-    // link do PDF na mensagem (o WhatsApp não aceita anexo de um site com o
-    // contato já escolhido).
-    if (!recibo && whatsNumber(o.whats)) return abrirEnvioDireto(o, blob, file, podeCompartilhar, nome);
+    // Com o WhatsApp do cliente: envio em 2 passos (conversa, depois o PDF).
+    if (whatsNumber(o.whats)) return abrirEnvioDireto(o, blob, file, podeCompartilhar, nome);
 
     // Sem WhatsApp (o recibo permite): o WhatsApp abre para escolher a conversa.
     var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
@@ -805,113 +803,54 @@
     openModal($('modal-enviar'));
   }
 
-  // ===== Envio direto para o número do cliente =====
-  function blobBase64(blob) {
-    return new Promise(function (resolve, reject) {
-      var r = new FileReader();
-      r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
-      r.onerror = function () { reject(r.error); };
-      r.readAsDataURL(blob);
-    });
-  }
-
-  // Sobe o PDF para o Drive da loja (Apps Script) e devolve o link.
-  function linkDoPdf(o, blob) {
-    if (o.pdfUrl) return Promise.resolve(o.pdfUrl);
-    if (!navigator.onLine) return Promise.reject(new Error('Sem internet agora.'));
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var prazo = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
-    return blobBase64(blob).then(function (b64) {
-      return fetch(SOCORRO_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'orcamentoPdf', pdf: { id: o.id, numero: o.numero, nome: o.nome, base64: b64 } }),
-        signal: ctrl ? ctrl.signal : undefined,
-      });
-    }).then(function (r) { return r.json(); }).then(function (j) {
-      clearTimeout(prazo);
-      if (!j.ok || !j.url) throw new Error(j.authFailed ? 'A planilha ainda não foi atualizada para guardar o PDF.' : (j.error || 'Não deu para guardar o PDF.'));
-      o.pdfUrl = j.url;
-      // Guarda o link no histórico e no que ainda está na fila da planilha.
-      [KEY_HIST, KEY_FILA_ORC].forEach(function (k) {
-        var l = loadJson(k, []);
-        l.forEach(function (x) { if (x.id === o.id) x.pdfUrl = j.url; });
-        saveJson(k, l);
-      });
-      return j.url;
-    }, function (err) {
-      clearTimeout(prazo);
-      throw (err && err.name === 'AbortError') ? new Error('A internet está lenta: não deu para guardar o PDF.') : err;
-    });
-  }
-
-  function mensagemComLink(o, url) {
-    var emp = empresa();
-    var validade = formatDate(addDays(o.criadoEm, Number(o.validadeDias) || 7));
-    return 'Olá, ' + firstName(o.nome) + '! Aqui é da ' + (emp.nome || 'Chaveiro Timóteo') + '.\n' +
-      'Segue o orçamento nº ' + o.numero + ', válido até ' + validade + ':\n' + url + '\n' +
-      'Qualquer dúvida, é só chamar!';
-  }
-
+  // ===== Envio em 2 passos para o número do cliente =====
+  // O WhatsApp não deixa um site anexar arquivo já escolhendo o contato.
+  // Passo 1 abre a conversa do número do cliente com a mensagem (a conversa
+  // vai para o topo); passo 2 manda o PDF pelo compartilhar do celular, onde
+  // o cliente aparece entre os primeiros.
   function abrirEnvioDireto(o, blob, file, podeCompartilhar, nome) {
-    var numero = whatsNumber(o.whats);
+    var recibo = o.tipo === 'recibo';
+    var texto = recibo ? mensagemRecibo(o) : mensagemWhats(o);
+    var wa = 'https://wa.me/' + whatsNumber(o.whats) + '?text=' + encodeURIComponent(texto);
     var body = $('enviar-body');
     body.innerHTML =
       '<div class="pdf-preview"><div class="pdf-ico">PDF</div><div>' +
         '<div class="pdf-name">' + escapeHtml(nome) + '</div>' +
         '<div class="pdf-meta">' + escapeHtml([o.nome, formatPhone(o.whats)].filter(Boolean).join(' · ')) + ' · <b>' + money.format(o.total) + '</b></div>' +
       '</div></div>' +
-      '<div class="msg-previa" id="env-previa">' + escapeHtml(mensagemComLink(o, '(link do PDF)')).replace(/\n/g, '<br>') + '</div>' +
-      '<a class="btn whats" id="env-direto" aria-disabled="true" target="_blank" rel="noopener">Preparando o PDF...</a>' +
-      '<p class="hint" id="env-dica">Abre a conversa do cliente com a mensagem e o link do PDF: é só tocar em enviar.</p>' +
-      (podeCompartilhar ? '<button class="btn secondary" id="env-share" type="button">Enviar o arquivo PDF (escolher conversa)</button>' : '') +
+      '<div class="msg-previa">' + escapeHtml(texto).replace(/\n/g, '<br>') + '</div>' +
+      '<div class="passos-envio">' +
+        '<a class="btn whats" id="env-passo1" href="' + wa + '" target="_blank" rel="noopener"><span class="passo-n">1</span>Abrir conversa do cliente</a>' +
+        '<p class="hint" id="env-dica1">Abre o WhatsApp no número do cliente com a mensagem acima: toque em enviar e volte para cá.</p>' +
+        (podeCompartilhar
+          ? '<button class="btn secondary" id="env-passo2" type="button"><span class="passo-n">2</span>Enviar o PDF</button>' +
+            '<p class="hint" id="env-dica2">Escolha o WhatsApp e a conversa do cliente (fica entre as primeiras).</p>'
+          : '<a class="btn secondary" id="env-passo2" href="' + urlAtual + '" download="' + escapeHtml(nome) + '"><span class="passo-n">2</span>Baixar o PDF</a>' +
+            '<p class="hint" id="env-dica2">Neste aparelho o PDF não vai direto: baixe e anexe na conversa (clipe › Documento).</p>') +
+      '</div>' +
       '<div class="btn-row two">' +
         '<a class="btn secondary" href="' + urlAtual + '" target="_blank" rel="noopener">Ver PDF</a>' +
         '<a class="btn secondary" href="' + urlAtual + '" download="' + escapeHtml(nome) + '">Baixar PDF</a>' +
       '</div>' +
       '<div id="env-status"></div>';
 
-    var btn = $('env-direto');
-    function preparar() {
-      btn.setAttribute('aria-disabled', 'true');
-      btn.removeAttribute('href');
-      btn.textContent = 'Preparando o PDF...';
-      setStatus($('env-status'), '', '');
-      linkDoPdf(o, blob).then(function (url) {
-        var texto = mensagemComLink(o, url);
-        $('env-previa').innerHTML = escapeHtml(texto).replace(/\n/g, '<br>');
-        btn.href = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto);
-        btn.removeAttribute('aria-disabled');
-        btn.textContent = 'Enviar no WhatsApp';
-      }).catch(function (err) {
-        // Sem o link: abre a conversa do cliente com a mensagem; o PDF vai
-        // pelo "Enviar o arquivo PDF" ou "Baixar PDF".
-        btn.href = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(mensagemWhats(o));
-        btn.removeAttribute('aria-disabled');
-        btn.textContent = 'Abrir conversa do cliente (sem o PDF)';
-        $('env-dica').textContent = 'Depois mande o PDF pelo botão "Enviar o arquivo PDF" ou "Baixar PDF".';
-        setStatus($('env-status'), (err && err.message ? err.message : 'Não deu para guardar o PDF.') + ' ', 'err');
-        var tentar = document.createElement('button');
-        tentar.type = 'button';
-        tentar.className = 'btn secondary';
-        tentar.textContent = 'Tentar o link de novo';
-        tentar.onclick = preparar;
-        $('env-status').appendChild(tentar);
-      });
+    // Depois do passo 1, o passo 2 vira o botão principal.
+    function irParaPasso2() {
+      var b1 = $('env-passo1'), b2 = $('env-passo2');
+      if (!b1 || !b2) return;
+      b1.className = 'btn secondary';
+      b1.innerHTML = '<span class="passo-n">1</span>Abrir a conversa de novo';
+      b2.className = 'btn whats';
+      $('env-dica1').hidden = true;
     }
-    btn.addEventListener('click', function (e) {
-      if (btn.getAttribute('aria-disabled') === 'true') e.preventDefault();
-    });
-    preparar();
+    $('env-passo1').addEventListener('click', function () { setTimeout(irParaPasso2, 400); });
 
     if (podeCompartilhar) {
-      $('env-share').addEventListener('click', function () {
-        navigator.share({ files: [file], text: mensagemWhats(o), title: 'Orçamento ' + o.numero }).catch(function (err) {
+      $('env-passo2').addEventListener('click', function () {
+        // Só o arquivo: a mensagem já foi no passo 1.
+        navigator.share({ files: [file], title: (recibo ? 'Recibo ' : 'Orçamento ') + o.numero }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
-          return navigator.share({ files: [file] }).catch(function (err2) {
-            if (err2 && err2.name === 'AbortError') return;
-            setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
-          });
+          setStatus($('env-status'), 'Não deu para compartilhar daqui. Use "Baixar PDF" e anexe na conversa.', 'err');
         });
       });
     }

@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-12-1';
+var CODE_VERSION = '2026-12-12-2';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -192,6 +192,13 @@ function handleRequest(e) {
     // (a Central não pede login). Se houver sessão, sai com o e-mail.
     if (body.action === 'orcamento') {
       return jsonOut({ ok: true, id: salvarOrcamento(body.orcamento || {}, body.sessao) });
+    }
+
+    // PDF do orçamento no Drive, com link para mandar direto na conversa do
+    // cliente pelo WhatsApp (o WhatsApp não aceita anexo vindo de um site
+    // com o contato já escolhido). Também sem login, com limite.
+    if (body.action === 'orcamentoPdf') {
+      return jsonOut({ ok: true, url: salvarPdfOrcamento(body.pdf || {}) });
     }
 
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
@@ -782,7 +789,8 @@ function salvarReporte(r, sessao) {
 var ORCAMENTOS_SHEET = 'Orcamentos';
 var ORCAMENTOS_COLUMNS = ['Data', 'Número', 'Cliente', 'WhatsApp', 'Endereço', 'Referência', 'Local', 'Tipo',
   'Veículo', 'Placa', 'Itens', 'Desconto', 'Total', 'Pagamento', 'Prazo', 'Validade (dias)', 'Observações',
-  'Quem', 'Usuário (login)', 'Aparelho', 'ID'];
+  'Quem', 'Usuário (login)', 'Aparelho', 'ID', 'PDF'];
+var ORCAMENTOS_PDF_FOLDER = 'Orçamentos - PDF';
 
 function salvarOrcamento(o, sessao) {
   var id = String(o.id || '').slice(0, 40);
@@ -826,11 +834,15 @@ function salvarOrcamento(o, sessao) {
       sheet.appendRow(ORCAMENTOS_COLUMNS);
       sheet.setFrozenRows(1);
     }
+    // Aba criada antes da coluna PDF: acrescenta o cabeçalho que faltar.
+    var head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0];
+    ORCAMENTOS_COLUMNS.forEach(function (c, i) { if (head[i] !== c) sheet.getRange(1, i + 1).setValue(c); });
+    var cId = ORCAMENTOS_COLUMNS.indexOf('ID') + 1;
     // O app reenvia o que não teve resposta (sem internet): não duplica.
     var ultima = sheet.getLastRow();
     if (ultima > 1) {
       var desde = Math.max(2, ultima - 499);
-      var ids = sheet.getRange(desde, ORCAMENTOS_COLUMNS.length, ultima - desde + 1, 1).getValues();
+      var ids = sheet.getRange(desde, cId, ultima - desde + 1, 1).getValues();
       for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) return id;
     }
     sheet.appendRow([
@@ -838,12 +850,62 @@ function salvarOrcamento(o, sessao) {
       seguro(o.referencia, 200), seguro(o.local, 20), seguro(o.categoria, 20), seguro(veiculo, 120),
       seguro(v.placa, 10), seguro(linhasItens, 5000), num(o.desconto), num(o.total), seguro(pag, 120),
       seguro(o.prazo, 120), num(o.validadeDias), seguro(o.obs, 1000), seguro(o.quem, 60), usuario,
-      seguro(o.aparelho, 160), id,
+      seguro(o.aparelho, 160), id, seguro(linkPdfValido(o.pdfUrl) || cache.get('pdf-' + id) || '', 300),
     ]);
   } finally {
     lock.releaseLock();
   }
   return id;
+}
+
+function linkPdfValido(u) {
+  u = String(u || '');
+  return /^https:\/\/drive\.google\.com\/[\w\/?=&.\-]+$/.test(u) ? u : '';
+}
+
+function salvarPdfOrcamento(pdf) {
+  var id = String(pdf.id || '').replace(/[^\w\-]/g, '').slice(0, 40);
+  var numero = String(pdf.numero || '').replace(/[^\w\-]/g, '').slice(0, 30);
+  if (!id || !numero) throw new Error('PDF sem número.');
+  var b64 = String(pdf.base64 || '');
+  if (b64.length > 4 * 1024 * 1024) throw new Error('PDF grande demais.');
+  var bytes = Utilities.base64Decode(b64);
+  // Só aceita PDF de verdade ("%PDF" no começo).
+  if (bytes.length < 5 || bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70) throw new Error('Arquivo não é PDF.');
+
+  var cache = CacheService.getScriptCache();
+  // Mesmo orçamento enviado de novo: devolve o mesmo link.
+  var ja = cache.get('pdf-' + id);
+  if (ja) return ja;
+  var n = Number(cache.get('pdfs-10min') || 0);
+  if (n >= 60) throw new Error('Muitos PDFs agora. Tente de novo em alguns minutos.');
+  cache.put('pdfs-10min', String(n + 1), 600);
+
+  var nome = String(pdf.nome || '').replace(/[^\wÀ-ÿ \-]/g, '').trim().slice(0, 60);
+  var arquivo = 'Orcamento-' + numero + (nome ? '-' + nome.replace(/\s+/g, '-') : '') + '.pdf';
+  var file = getOrCreateFolder(ORCAMENTOS_PDF_FOLDER).createFile(Utilities.newBlob(bytes, 'application/pdf', arquivo));
+  // Qualquer pessoa com o link pode VER (é o link que vai para o cliente).
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  var url = 'https://drive.google.com/file/d/' + file.getId() + '/view';
+  cache.put('pdf-' + id, url, 21600);
+
+  // Se o orçamento já está na planilha, completa a coluna PDF.
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ORCAMENTOS_SHEET);
+    if (sheet && sheet.getLastRow() > 1) {
+      var head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      var cId = head.indexOf('ID') + 1, cPdf = head.indexOf('PDF') + 1;
+      if (cPdf < 1) { cPdf = head.length + 1; sheet.getRange(1, cPdf).setValue('PDF'); }
+      if (cId > 0) {
+        var ultima = sheet.getLastRow(), desde = Math.max(2, ultima - 499);
+        var ids = sheet.getRange(desde, cId, ultima - desde + 1, 1).getValues();
+        for (var i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0]) === id) { sheet.getRange(desde + i, cPdf).setValue(url); break; }
+        }
+      }
+    }
+  } catch (e) { /* o link já vale; a coluna é só registro */ }
+  return url;
 }
 
 function getOrCreateFolder(name) {

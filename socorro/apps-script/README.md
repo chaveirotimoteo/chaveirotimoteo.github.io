@@ -259,3 +259,23 @@ observações, quem fez, e-mail de quem estava logado, aparelho e ID.
 Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
 Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
 `Versão implantada: 2026-12-12-1`.
+
+## PDF do orçamento e envio direto (versão 2026-12-12-2)
+
+O botão **Enviar no WhatsApp** do orçamento abre a conversa do **número do
+cliente** com a mensagem e o **link do PDF** (o WhatsApp não aceita anexo
+vindo de um site com o contato já escolhido).
+
+- Ação `orcamentoPdf`: guarda o PDF na pasta **Orçamentos - PDF** do Drive
+  (criada sozinha), com acesso **"qualquer pessoa com o link pode ver"**
+  (é o link que vai para o cliente; não aparece em buscas). Sem login, só
+  aceita PDF de verdade, até ~3 MB, no máximo 60 a cada 10 minutos.
+- A aba **Orcamentos** ganha a coluna **PDF** com esse link.
+- Sem internet ou se o Drive falhar, o botão abre a conversa do cliente só
+  com a mensagem, e o PDF vai por "Enviar o arquivo PDF" ou "Baixar PDF".
+- Na primeira vez o Google pode pedir para **autorizar de novo** (o script
+  passa a compartilhar arquivos do Drive): aceite.
+
+Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
+Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
+`Versão implantada: 2026-12-12-2`.

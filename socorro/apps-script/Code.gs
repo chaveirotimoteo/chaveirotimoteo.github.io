@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-12-1';
+var CODE_VERSION = '2026-12-12-2';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -116,6 +116,63 @@ function textoSeguro(v) {
 
 var USER_COLUMNS = ['E-mail', 'Nome', 'Perfil', 'Ativo', 'Criado em'];
 
+// ===================== Títulos das colunas =====================
+//
+// Todas as abas são lidas e gravadas pelo TÍTULO da coluna, não pela
+// posição: dá para mover colunas à vontade. Na comparação, maiúsculas,
+// acentos, espaços e sinais não contam ("id" = "ID", "Email" = "E-mail").
+
+function chaveCab(h) {
+  return String(h == null ? '' : h).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function lerCabecalho(sheet) {
+  var n = sheet.getLastColumn();
+  return n ? sheet.getRange(1, 1, 1, n).getValues()[0] : [];
+}
+
+// Garante que a aba tenha todas as colunas esperadas (as que faltam entram
+// no fim, sem mexer nas outras) e devolve o cabeçalho atualizado.
+function garantirColunas(sheet, esperadas) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(esperadas);
+    sheet.setFrozenRows(1);
+    return esperadas.slice();
+  }
+  var header = lerCabecalho(sheet);
+  var chaves = header.map(chaveCab);
+  var faltando = esperadas.filter(function (c) { return chaves.indexOf(chaveCab(c)) < 0; });
+  if (faltando.length) {
+    sheet.getRange(1, header.length + 1, 1, faltando.length).setValues([faltando]);
+    header = header.concat(faltando);
+  }
+  return header;
+}
+
+// Posição (0 = coluna A) da coluna com este título, ou -1.
+function indiceCol(header, nome) {
+  return header.map(chaveCab).indexOf(chaveCab(nome));
+}
+
+// Todas as posições com este título (ex.: uma coluna "ID" repetida).
+function indicesCol(header, nome) {
+  var k = chaveCab(nome);
+  var out = [];
+  header.forEach(function (h, i) { if (chaveCab(h) === k) out.push(i); });
+  return out;
+}
+
+// Monta a linha na ordem das colunas da aba, casando pelo título.
+function linhaPorTitulo(header, valores) {
+  var porChave = {};
+  Object.keys(valores).forEach(function (k) { porChave[chaveCab(k)] = valores[k]; });
+  return header.map(function (h) {
+    var v = porChave[chaveCab(h)];
+    return v === undefined ? '' : v;
+  });
+}
+
 // Sessão salva no celular: vence só depois deste tempo sem nenhum uso.
 var SESSAO_DIAS_SEM_USO = 365;
 
@@ -165,7 +222,109 @@ function diag() {
   linhas.push('Client ID configurado: ' + (CLIENT_ID.indexOf('COLE_AQUI') === 0 ? 'NÃO' : 'sim'));
   linhas.push('Administrador inicial: ' + BOOTSTRAP_ADMIN);
 
+  try {
+    linhas = linhas.concat(conferirAbas());
+  } catch (err) {
+    linhas.push('');
+    linhas.push('[FALHA] Não deu para conferir as abas: ' + err.message);
+  }
+
   return ContentService.createTextOutput(linhas.join('\n')).setMimeType(ContentService.MimeType.TEXT);
+}
+
+// Confere a estrutura de cada aba (só lê, não muda nada) e diz, em
+// português, o que está certo e o que precisa de atenção.
+function conferirAbas() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var out = ['', '===== Abas da planilha ====='];
+  var abas = [
+    { nome: LIVROS.socorro.sheet, cols: COLUMNS, id: true },
+    { nome: LIVROS.comercial.sheet, cols: COLUMNS, id: true },
+    { nome: USERS_SHEET, cols: USER_COLUMNS, usuarios: true },
+    { nome: REPORTES_SHEET, cols: REPORTES_COLUMNS },
+    { nome: ORCAMENTOS_SHEET, cols: ORCAMENTOS_COLUMNS, idOrc: true },
+  ];
+  abas.forEach(function (a) {
+    out.push('');
+    var sheet = ss.getSheetByName(a.nome);
+    if (!sheet) {
+      out.push('[AVISO] Aba "' + a.nome + '" não existe (é criada sozinha no primeiro uso).');
+      return;
+    }
+    var header = lerCabecalho(sheet);
+    var linhas = Math.max(0, sheet.getLastRow() - 1);
+    var problemas = [];
+    var chaves = header.map(chaveCab);
+    var faltando = a.cols.filter(function (c) { return chaves.indexOf(chaveCab(c)) < 0; });
+    if (faltando.length) problemas.push('falta coluna: ' + faltando.join(', ') + (a.usuarios ? '' : ' (o app cria no fim no próximo uso)'));
+    var vistos = {};
+    header.forEach(function (h, i) {
+      var k = chaveCab(h);
+      if (!k) return;
+      if (vistos[k] !== undefined) problemas.push('título repetido: "' + h + '" (colunas ' + letraCol(vistos[k]) + ' e ' + letraCol(i) + ')');
+      else vistos[k] = i;
+    });
+    header.forEach(function (h, i) { if (!chaveCab(h)) problemas.push('coluna ' + letraCol(i) + ' está sem título na linha 1'); });
+    var diferentes = [];
+    header.forEach(function (h) {
+      var k = chaveCab(h);
+      a.cols.forEach(function (c) { if (chaveCab(c) === k && String(h) !== c) diferentes.push('"' + h + '" (padrão: "' + c + '")'); });
+    });
+
+    if (linhas && (a.id || a.idOrc)) {
+      var values = sheet.getDataRange().getValues();
+      var cols = indicesCol(header, 'ID');
+      var semId = 0;
+      for (var r = 1; r < values.length; r++) {
+        var temDado = values[r].some(function (v) { return v !== '' && v !== null; });
+        var temId = cols.some(function (c) { return values[r][c] !== '' && values[r][c] !== null; });
+        if (temDado && !temId) semId++;
+      }
+      if (semId) problemas.push(semId + ' linha(s) com dados mas sem ID' + (a.id ? ' — não aparecem no app' : ''));
+    }
+    if (a.usuarios) {
+      var c = colunasUsuarios(sheet);
+      if (!c.porTitulo) problemas.push('títulos E-mail/Nome/Perfil/Ativo não achados: lendo pela ordem padrão A, B, C, D');
+      var admins = listUsersSemCriar(sheet, c).filter(function (u) { return u.perfil === 'Admin' && u.ativo; }).length;
+      if (!admins) problemas.push('nenhum administrador ativo');
+      out.push((problemas.length ? '[ATENÇÃO] ' : '[OK] ') + 'Aba "' + a.nome + '": ' + linhas + ' linha(s), ' + admins + ' admin(s) ativo(s).');
+    } else {
+      out.push((problemas.length ? '[ATENÇÃO] ' : '[OK] ') + 'Aba "' + a.nome + '": ' + linhas + ' linha(s).');
+    }
+    out.push('    Colunas: ' + header.map(function (h, i) { return letraCol(i) + '=' + (String(h) || '(vazio)'); }).join(' | '));
+    if (diferentes.length) out.push('    Escrita diferente, mas funciona: ' + diferentes.join(', '));
+    problemas.forEach(function (p) { out.push('    -> ' + p); });
+  });
+  var conhecidas = abas.map(function (a) { return a.nome; });
+  var outras = ss.getSheets().map(function (s) { return s.getName(); }).filter(function (n) { return conhecidas.indexOf(n) < 0; });
+  if (outras.length) {
+    out.push('');
+    out.push('Outras abas (o app não usa): ' + outras.join(', '));
+  }
+  return out;
+}
+
+function letraCol(i) {
+  var s = '';
+  i = i + 1;
+  while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+  return s;
+}
+
+// Lê os usuários sem criar nada (para o diagnóstico).
+function listUsersSemCriar(sheet, c) {
+  var values = sheet.getDataRange().getValues();
+  var users = [];
+  for (var i = 1; i < values.length; i++) {
+    var email = String(values[i][c.email] == null ? '' : values[i][c.email]).trim();
+    if (!email) continue;
+    var ativo = String(values[i][c.ativo] == null ? '' : values[i][c.ativo]).trim().toLowerCase();
+    users.push({
+      perfil: String(values[i][c.perfil] || '').trim().toLowerCase() === 'admin' ? 'Admin' : 'Técnico',
+      ativo: ativo !== 'não' && ativo !== 'nao',
+    });
+  }
+  return users;
 }
 
 function handleRequest(e) {
@@ -319,18 +478,9 @@ function getSheet(livro) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(livro.sheet);
   if (!sheet) sheet = ss.insertSheet(livro.sheet);
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(COLUMNS);
-    sheet.setFrozenRows(1);
-    return sheet;
-  }
   // Abas criadas por versões antigas não têm as colunas novas (ex.: "Local"):
   // acrescenta no fim, sem mexer nas que já existem.
-  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var faltando = COLUMNS.filter(function (c) { return header.indexOf(c) < 0; });
-  if (faltando.length) {
-    sheet.getRange(1, header.length + 1, 1, faltando.length).setValues([faltando]);
-  }
+  garantirColunas(sheet, COLUMNS);
   return sheet;
 }
 
@@ -345,22 +495,54 @@ function getUsersSheet() {
   // Sem ninguém cadastrado, o administrador inicial entra automaticamente —
   // senão não haveria como fazer o primeiro login.
   if (sheet.getLastRow() === 1 && BOOTSTRAP_ADMIN) {
-    sheet.appendRow([BOOTSTRAP_ADMIN.toLowerCase(), 'Administrador', 'Admin', 'Sim', new Date()]);
+    sheet.appendRow(colunasUsuarios(sheet).linha({
+      email: BOOTSTRAP_ADMIN.toLowerCase(), nome: 'Administrador', perfil: 'Admin', ativo: 'Sim', criado: new Date(),
+    }));
   }
   return sheet;
 }
 
+// Onde está cada coluna da aba Usuarios. Pelo título; se algum título das
+// 4 principais não for achado, volta para a ordem padrão (A..E) — nunca
+// cria coluna nova aqui, para não trancar ninguém do lado de fora por
+// causa de um título digitado diferente.
+function colunasUsuarios(sheet) {
+  var header = lerCabecalho(sheet);
+  var c = {
+    email: indiceCol(header, 'E-mail'), nome: indiceCol(header, 'Nome'),
+    perfil: indiceCol(header, 'Perfil'), ativo: indiceCol(header, 'Ativo'),
+    criado: indiceCol(header, 'Criado em'),
+  };
+  var porTitulo = c.email >= 0 && c.nome >= 0 && c.perfil >= 0 && c.ativo >= 0;
+  if (!porTitulo) c = { email: 0, nome: 1, perfil: 2, ativo: 3, criado: 4 };
+  c.porTitulo = porTitulo;
+  c.largura = Math.max(header.length, 5);
+  c.linha = function (v) {
+    var row = [];
+    for (var i = 0; i < c.largura; i++) row.push('');
+    ['email', 'nome', 'perfil', 'ativo', 'criado'].forEach(function (k) {
+      if (c[k] >= 0 && v[k] !== undefined) row[c[k]] = v[k];
+    });
+    return row;
+  };
+  return c;
+}
+
 function listUsers() {
   var sheet = getUsersSheet();
+  var c = colunasUsuarios(sheet);
   var values = sheet.getDataRange().getValues();
   var users = [];
   for (var i = 1; i < values.length; i++) {
-    if (!values[i][0]) continue;
+    var r = values[i];
+    var email = String(r[c.email] == null ? '' : r[c.email]).trim().toLowerCase();
+    if (!email) continue;
+    var ativo = String(r[c.ativo] == null ? '' : r[c.ativo]).trim().toLowerCase();
     users.push({
-      email: String(values[i][0]).toLowerCase(),
-      nome: values[i][1] || '',
-      perfil: values[i][2] === 'Admin' ? 'Admin' : 'Técnico',
-      ativo: String(values[i][3]).toLowerCase() !== 'não' && String(values[i][3]).toLowerCase() !== 'nao',
+      email: email,
+      nome: r[c.nome] || '',
+      perfil: String(r[c.perfil] || '').trim().toLowerCase() === 'admin' ? 'Admin' : 'Técnico',
+      ativo: ativo !== 'não' && ativo !== 'nao',
     });
   }
   return users;
@@ -379,9 +561,10 @@ function findUserRow(sheet, email) {
   var target = String(email || '').toLowerCase();
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return -1;
-  var values = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  var col = colunasUsuarios(sheet).email + 1;
+  var values = sheet.getRange(2, col, lastRow - 1, 1).getValues();
   for (var i = 0; i < values.length; i++) {
-    if (String(values[i][0]).toLowerCase() === target) return i + 2;
+    if (String(values[i][0]).trim().toLowerCase() === target) return i + 2;
   }
   return -1;
 }
@@ -403,10 +586,14 @@ function saveUser(data, actor) {
     throw new Error('Você não pode remover o seu próprio acesso de administrador.');
   }
 
+  var c = colunasUsuarios(sheet);
   if (row < 0) {
-    sheet.appendRow([email, nome, perfil, ativo, new Date()]);
+    sheet.appendRow(c.linha({ email: email, nome: nome, perfil: perfil, ativo: ativo, criado: new Date() }));
   } else {
-    sheet.getRange(row, 1, 1, 4).setValues([[email, nome, perfil, ativo]]);
+    sheet.getRange(row, c.email + 1).setValue(email);
+    sheet.getRange(row, c.nome + 1).setValue(nome);
+    sheet.getRange(row, c.perfil + 1).setValue(perfil);
+    sheet.getRange(row, c.ativo + 1).setValue(ativo);
   }
   return listUsers();
 }
@@ -497,8 +684,16 @@ function encerrarTodasAsSessoes() {
 // ===================== Atendimentos =====================
 
 function rowToObject(header, row) {
+  // Pelo título (sem ligar para maiúsculas/acentos). Se um título aparece
+  // duas vezes (ex.: "id" em A e "ID" no fim), vale o primeiro preenchido.
+  var porChave = {};
+  header.forEach(function (h, i) {
+    var k = chaveCab(h);
+    if (!k) return;
+    if (porChave[k] === undefined || porChave[k] === '' || porChave[k] === null) porChave[k] = row[i];
+  });
   var obj = {};
-  header.forEach(function (h, i) { obj[h] = row[i]; });
+  COLUMNS.forEach(function (nome) { obj[nome] = porChave[chaveCab(nome)]; });
   return {
     id: obj['ID'],
     criadoEm: obj['Criado em'],
@@ -550,8 +745,8 @@ function listServices(livro, incluirHistorico) {
   var ocultos = 0;
 
   for (var i = 1; i < values.length; i++) {
-    if (!values[i][0]) continue;
     var item = rowToObject(header, values[i]);
+    if (!item.id) continue;
 
     if (!incluirHistorico && item.status === 'Finalizado') {
       var ref = item.dataFinalizacao || item.criadoEm;
@@ -573,10 +768,15 @@ function listServices(livro, incluirHistorico) {
 
 function findRowById(sheet, id) {
   var lastRow = sheet.getLastRow();
-  if (lastRow < 2) return -1;
-  var ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  for (var i = 0; i < ids.length; i++) {
-    if (ids[i][0] === id) return i + 2;
+  if (lastRow < 2 || !id) return -1;
+  // Procura em toda coluna com título "ID" (normalmente só a A).
+  var cols = indicesCol(lerCabecalho(sheet), 'ID');
+  if (!cols.length) cols = [0];
+  for (var c = 0; c < cols.length; c++) {
+    var ids = sheet.getRange(2, cols[c] + 1, lastRow - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === String(id)) return i + 2;
+    }
   }
   return -1;
 }
@@ -616,8 +816,7 @@ function createService(livro, data, user) {
   };
   // Grava pelo nome da coluna, não pela posição: assim a linha sai certa
   // mesmo que alguém tenha reordenado as colunas da planilha.
-  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  sheet.appendRow(header.map(function (h) { return valores[h] !== undefined ? valores[h] : ''; }));
+  sheet.appendRow(linhaPorTitulo(lerCabecalho(sheet), valores));
 
   return { id: id, status: 'Pendente' };
 }
@@ -628,8 +827,8 @@ function setStatus(livro, id, status, data, user) {
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
-  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var col = function (name) { return header.indexOf(name) + 1; };
+  var header = lerCabecalho(sheet);
+  var col = function (name) { return indiceCol(header, name) + 1; };
 
   sheet.getRange(row, col('Status')).setValue(status);
   if (status === 'Finalizado' || status === 'Devedor') {
@@ -669,8 +868,8 @@ function editService(livro, id, data, user) {
   var sheet = getSheet(livro);
   var row = findRowById(sheet, id);
   if (row < 0) throw new Error('Registro não encontrado.');
-  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var col = function (name) { return header.indexOf(name) + 1; };
+  var header = lerCabecalho(sheet);
+  var col = function (name) { return indiceCol(header, name) + 1; };
 
   var map = {
     tecnico: 'Técnico', categoria: 'Categoria', tipo: 'Tipo',
@@ -707,7 +906,7 @@ function buscarPlaca(placa) {
     if (!sheet || sheet.getLastRow() < 2) return;
     var values = sheet.getDataRange().getValues();
     var header = values[0];
-    var cPlaca = header.indexOf('Placa');
+    var cPlaca = indiceCol(header, 'Placa');
     if (cPlaca < 0) return;
     for (var i = values.length - 1; i >= 1; i--) {
       if (limparPlaca(values[i][cPlaca]) !== alvo) continue;
@@ -761,16 +960,13 @@ function salvarReporte(r, sessao) {
   lock.waitLock(10000);
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(REPORTES_SHEET);
-    if (!sheet) {
-      sheet = ss.insertSheet(REPORTES_SHEET);
-      sheet.appendRow(REPORTES_COLUMNS);
-      sheet.setFrozenRows(1);
-    }
-    sheet.appendRow([
-      new Date(), funcao, seguro(relato, 2000), seguro(r.nome, 60), usuario,
-      seguro(r.pagina, 200), seguro(r.aparelho, 160), 'Novo',
-    ]);
+    var sheet = ss.getSheetByName(REPORTES_SHEET) || ss.insertSheet(REPORTES_SHEET);
+    var header = garantirColunas(sheet, REPORTES_COLUMNS);
+    sheet.appendRow(linhaPorTitulo(header, {
+      'Data': new Date(), 'Função': funcao, 'Relato': seguro(relato, 2000), 'Quem': seguro(r.nome, 60),
+      'Usuário (login)': usuario, 'Página': seguro(r.pagina, 200), 'Aparelho': seguro(r.aparelho, 160),
+      'Situação': 'Novo',
+    }));
   } finally {
     lock.releaseLock();
   }
@@ -820,26 +1016,25 @@ function salvarOrcamento(o, sessao) {
   lock.waitLock(10000);
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(ORCAMENTOS_SHEET);
-    if (!sheet) {
-      sheet = ss.insertSheet(ORCAMENTOS_SHEET);
-      sheet.appendRow(ORCAMENTOS_COLUMNS);
-      sheet.setFrozenRows(1);
-    }
+    var sheet = ss.getSheetByName(ORCAMENTOS_SHEET) || ss.insertSheet(ORCAMENTOS_SHEET);
+    var header = garantirColunas(sheet, ORCAMENTOS_COLUMNS);
     // O app reenvia o que não teve resposta (sem internet): não duplica.
     var ultima = sheet.getLastRow();
-    if (ultima > 1) {
+    var cId = indiceCol(header, 'ID');
+    if (ultima > 1 && cId >= 0) {
       var desde = Math.max(2, ultima - 499);
-      var ids = sheet.getRange(desde, ORCAMENTOS_COLUMNS.length, ultima - desde + 1, 1).getValues();
+      var ids = sheet.getRange(desde, cId + 1, ultima - desde + 1, 1).getValues();
       for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) return id;
     }
-    sheet.appendRow([
-      quando, seguro(numero, 30), seguro(o.nome, 120), seguro(o.whats, 30), seguro(o.endereco, 200),
-      seguro(o.referencia, 200), seguro(o.local, 20), seguro(o.categoria, 20), seguro(veiculo, 120),
-      seguro(v.placa, 10), seguro(linhasItens, 5000), num(o.desconto), num(o.total), seguro(pag, 120),
-      seguro(o.prazo, 120), num(o.validadeDias), seguro(o.obs, 1000), seguro(o.quem, 60), usuario,
-      seguro(o.aparelho, 160), id,
-    ]);
+    sheet.appendRow(linhaPorTitulo(header, {
+      'Data': quando, 'Número': seguro(numero, 30), 'Cliente': seguro(o.nome, 120),
+      'WhatsApp': seguro(o.whats, 30), 'Endereço': seguro(o.endereco, 200),
+      'Referência': seguro(o.referencia, 200), 'Local': seguro(o.local, 20), 'Tipo': seguro(o.categoria, 20),
+      'Veículo': seguro(veiculo, 120), 'Placa': seguro(v.placa, 10), 'Itens': seguro(linhasItens, 5000),
+      'Desconto': num(o.desconto), 'Total': num(o.total), 'Pagamento': seguro(pag, 120),
+      'Prazo': seguro(o.prazo, 120), 'Validade (dias)': num(o.validadeDias), 'Observações': seguro(o.obs, 1000),
+      'Quem': seguro(o.quem, 60), 'Usuário (login)': usuario, 'Aparelho': seguro(o.aparelho, 160), 'ID': id,
+    }));
   } finally {
     lock.releaseLock();
   }

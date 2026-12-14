@@ -4,6 +4,8 @@
  * O que a equipe já fez em cada máquina (KD, VVDi, KM100, Tank 2M2...):
  * carro, serviço, chip, arquivo, chave, resultado e como foi feito. Serve
  * para consultar depois: "já fizemos Audi A3 com a KM100?".
+ * Categoria "Abertura veicular": em vez de chip e arquivo, anota a
+ * ferramenta (Lishi, cunha, haste...), a lâmina, por onde abriu e o tempo.
  *
  * - Anotar: grava na aba "Caderno tecnico" da planilha (Apps Script, ação
  *   "caderno"). Sem internet, fica numa fila no aparelho e sobe sozinho; a
@@ -22,7 +24,10 @@
   var KEY_CACHE = 'caderno-cache';
   var KEY_RASCUNHO = 'caderno-rascunho';
 
-  var MAQUINAS = ['KD', 'VVDi', 'KM100', 'Tank 2M2', 'Outra'];
+  var ABERTURA = 'Abertura veicular';
+  var MAQUINAS = ['KD', 'VVDi', 'KM100', 'Tank 2M2', ABERTURA, 'Outra'];
+  var FERRAMENTAS = ['Lishi', 'Cunha / bolsa de ar', 'Haste', 'Gazua', 'Decodificador', 'Outra'];
+  var POR_ONDE = ['Porta do motorista', 'Porta do passageiro', 'Porta-malas', 'Outro'];
   var SERVICOS = ['Cópia de chave', 'Todas perdidas', 'Programar controle', 'Leitura de PIN', 'Acesso remoto', 'Outro'];
   var CHAVES = ['Original', 'Paralela', 'Universal', 'Do cliente'];
   var RESULTADOS = ['Deu certo', 'Deu com ressalva', 'Não deu'];
@@ -36,7 +41,7 @@
     });
   }
   function normalize(str) {
-    return String(str || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
   function loadJson(key, fallback) {
     try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
@@ -83,6 +88,7 @@
       maquina: '', maquinaOutra: '',
       veiculo: { tipo: 'Carro', placa: '', marca: '', modelo: '', ano: '' },
       servico: [], chip: '', arquivo: '', chave: '', resultado: '', procedimento: '',
+      ferramenta: [], perfil: '', porOnde: '', tempo: '',
     };
   }
   function salvarRascunho() { saveJson(KEY_RASCUNHO, anot); }
@@ -97,6 +103,14 @@
   function pintarAnotacao() {
     chips('k-maquina', MAQUINAS, anot.maquina);
     $('k-maquina-outra-campo').hidden = anot.maquina !== 'Outra';
+    // Abertura veicular troca os campos de máquina pelos de abertura.
+    var abertura = anot.maquina === ABERTURA;
+    $('k-feito').hidden = abertura;
+    $('k-abertura').hidden = !abertura;
+    chips('k-ferramenta', FERRAMENTAS, anot.ferramenta);
+    chips('k-por-onde', POR_ONDE, anot.porOnde);
+    $('k-perfil').value = anot.perfil;
+    $('k-tempo').value = anot.tempo;
     $('k-maquina-outra').value = anot.maquinaOutra || '';
     chips('k-servico', SERVICOS, anot.servico);
     chips('k-chave', CHAVES, anot.chave);
@@ -110,6 +124,10 @@
   function abrirAnotar() {
     anot = Object.assign(novaAnotacao(), loadJson(KEY_RASCUNHO, null) || {});
     if (!Array.isArray(anot.servico)) anot.servico = [];
+    if (!Array.isArray(anot.ferramenta)) anot.ferramenta = [];
+    // Veio do filtro de uma máquina (ou do cartão Abertura): já marca.
+    if (!anot.maquina && maquinaSugerida) anot.maquina = maquinaSugerida;
+    maquinaSugerida = '';
     var meu = anot;
     veiculoForm = window.Veiculo.montar($('k-veiculo'), {
       valor: anot.veiculo,
@@ -120,30 +138,40 @@
     setStatus($('k-salvar-status'), '', '');
   }
 
-  // Máquina, chave e resultado: um só. Serviço: vários.
-  [['k-maquina', 'maquina'], ['k-chave', 'chave'], ['k-resultado', 'resultado']].forEach(function (par) {
+  // Máquina, chave, resultado e por onde abriu: um só. Serviço e ferramenta: vários.
+  [['k-maquina', 'maquina'], ['k-chave', 'chave'], ['k-resultado', 'resultado'], ['k-por-onde', 'porOnde']].forEach(function (par) {
     $(par[0]).addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
-      // Tocar de novo na chave marcada desmarca (é opcional).
-      anot[par[1]] = par[1] === 'chave' && anot.chave === b.dataset.value ? '' : b.dataset.value;
+      // Tocar de novo no que está marcado desmarca (campos opcionais).
+      var opcional = par[1] === 'chave' || par[1] === 'porOnde';
+      anot[par[1]] = opcional && anot[par[1]] === b.dataset.value ? '' : b.dataset.value;
       pintarAnotacao();
       salvarRascunho();
       if (par[1] === 'maquina' && anot.maquina === 'Outra') $('k-maquina-outra').focus();
     });
   });
-  $('k-servico').addEventListener('click', function (e) {
-    var b = e.target.closest('button');
-    if (!b) return;
-    var i = anot.servico.indexOf(b.dataset.value);
-    if (i >= 0) anot.servico.splice(i, 1); else anot.servico.push(b.dataset.value);
-    anot.servico.sort(function (a, c) { return SERVICOS.indexOf(a) - SERVICOS.indexOf(c); });
-    b.classList.toggle('active', i < 0);
-    salvarRascunho();
+  [['k-servico', 'servico', SERVICOS], ['k-ferramenta', 'ferramenta', FERRAMENTAS]].forEach(function (par) {
+    $(par[0]).addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var lista = anot[par[1]];
+      var i = lista.indexOf(b.dataset.value);
+      if (i >= 0) lista.splice(i, 1); else lista.push(b.dataset.value);
+      lista.sort(function (a, c) { return par[2].indexOf(a) - par[2].indexOf(c); });
+      b.classList.toggle('active', i < 0);
+      salvarRascunho();
+    });
   });
-  var CAMPOS = { 'k-maquina-outra': 'maquinaOutra', 'k-chip': 'chip', 'k-arquivo': 'arquivo', 'k-proc': 'procedimento' };
+  var CAMPOS = { 'k-maquina-outra': 'maquinaOutra', 'k-chip': 'chip', 'k-arquivo': 'arquivo', 'k-proc': 'procedimento',
+    'k-perfil': 'perfil', 'k-tempo': 'tempo' };
   Object.keys(CAMPOS).forEach(function (id) {
     $(id).addEventListener('input', function () { anot[CAMPOS[id]] = $(id).value; salvarRascunho(); });
+  });
+  // Tempo: só números (minutos).
+  $('k-tempo').addEventListener('input', function () {
+    var v = $('k-tempo').value.replace(/\D/g, '');
+    if (v !== $('k-tempo').value) { $('k-tempo').value = v; anot.tempo = v; salvarRascunho(); }
   });
   $('k-quem').addEventListener('input', function () {
     try { localStorage.setItem('reportar.nome', $('k-quem').value.trim()); } catch (e) { /* modo privado */ }
@@ -151,7 +179,7 @@
   $('k-chips').innerHTML = CHIPS.map(function (c) { return '<option value="' + c + '">'; }).join('');
 
   function validar(a) {
-    if (!a.maquina) return 'Escolha a máquina.';
+    if (!a.maquina) return 'Escolha a máquina (ou Abertura veicular).';
     if (a.maquina === 'Outra' && !String(a.maquinaOutra || '').trim()) return 'Escreva qual foi a máquina.';
     var v = a.veiculo || {};
     if (!String(v.marca || '').trim() && !String(v.modelo || '').trim()) return 'Informe o carro: marca e modelo.';
@@ -165,13 +193,17 @@
     var erro = validar(anot);
     if (erro) { setStatus($('k-salvar-status'), erro, 'err'); return; }
     var v = anot.veiculo;
+    var abertura = anot.maquina === ABERTURA;
     var registro = {
       id: novoId(),
       criadoEm: new Date().toISOString(),
       maquina: anot.maquina === 'Outra' ? anot.maquinaOutra.trim() : anot.maquina,
       veiculo: { tipo: v.tipo, marca: v.marca, modelo: v.modelo, ano: v.ano },
-      servico: anot.servico.slice(),
-      chip: anot.chip.trim(), arquivo: anot.arquivo.trim(), chave: anot.chave,
+      // Cada categoria grava só os próprios campos.
+      servico: abertura ? ['Abertura'] : anot.servico.slice(),
+      chip: abertura ? '' : anot.chip.trim(), arquivo: abertura ? '' : anot.arquivo.trim(), chave: abertura ? '' : anot.chave,
+      ferramenta: abertura ? anot.ferramenta.slice() : [], perfil: abertura ? anot.perfil.trim() : '',
+      porOnde: abertura ? anot.porOnde : '', tempo: abertura ? String(anot.tempo).replace(/\D/g, '').slice(0, 4) : '',
       resultado: anot.resultado, procedimento: anot.procedimento.trim(),
       quem: $('k-quem').value.trim(),
       aparelho: (navigator.userAgent || '').slice(0, 160),
@@ -234,6 +266,7 @@
       id: a.id, data: a.criadoEm, maquina: a.maquina, tipo: v.tipo || '', marca: v.marca || '', modelo: v.modelo || '',
       ano: v.ano || '', servico: (a.servico || []).join(', '), chip: a.chip || '', arquivo: a.arquivo || '',
       chave: a.chave || '', resultado: a.resultado || '', procedimento: a.procedimento || '', quem: a.quem || '',
+      ferramenta: (a.ferramenta || []).join(', '), perfil: a.perfil || '', porOnde: a.porOnde || '', tempo: a.tempo || '',
     };
   }
 
@@ -276,13 +309,15 @@
     if (/vvdi/.test(m)) return 'VVDi';
     if (/km100/.test(m)) return 'KM100';
     if (/tank/.test(m)) return 'Tank 2M2';
+    if (/abertura/.test(m)) return ABERTURA;
     return 'Outra';
   }
 
   function renderFiltros() {
     var ops = [''].concat(MAQUINAS);
     $('k-filtros').innerHTML = ops.map(function (m) {
-      return '<button type="button" data-value="' + escapeHtml(m) + '" class="' + (filtroMaquina === m ? 'active' : '') + '">' + (m || 'Todas') + '</button>';
+      var rotulo = m === ABERTURA ? 'Abertura' : (m || 'Todas');
+      return '<button type="button" data-value="' + escapeHtml(m) + '" class="' + (filtroMaquina === m ? 'active' : '') + '">' + rotulo + '</button>';
     }).join('');
   }
   $('k-filtros').addEventListener('click', function (e) {
@@ -321,7 +356,7 @@
       if (filtroMaquina && maquinaDe(i) !== filtroMaquina) return false;
       if (!tokens.length) return true;
       var hay = normalize([i.maquina, i.tipo, i.marca, i.modelo, i.ano, i.servico, i.chip, i.arquivo, i.chave,
-        i.resultado, i.procedimento, i.quem].join(' ')).replace(/\s+/g, ' ');
+        i.ferramenta, i.perfil, i.porOnde, i.resultado, i.procedimento, i.quem].join(' ')).replace(/\s+/g, ' ');
       var compacto = hay.replace(/[\s\-\/.]/g, '');
       return tokens.every(function (t) { return hay.indexOf(t) >= 0 || compacto.indexOf(t.replace(/[\-\/.]/g, '')) >= 0; });
     });
@@ -340,16 +375,21 @@
     var MAX = 80;
     wrap.innerHTML = lista.slice(0, MAX).map(function (i) {
       var carro = [i.marca, i.modelo, i.ano].filter(Boolean).join(' ') || '(carro não informado)';
-      var detalhes = [
+      var detalhes = (maquinaDe(i) === ABERTURA ? [
+        i.ferramenta,
+        i.perfil ? 'Lâmina ' + i.perfil : '',
+        i.porOnde,
+        i.tempo ? i.tempo + ' min' : '',
+      ] : [
         i.servico,
         i.chip ? 'Chip ' + i.chip : '',
         i.arquivo ? 'Arquivo ' + i.arquivo : '',
         i.chave ? 'Chave ' + i.chave.toLowerCase() : '',
-      ].filter(Boolean).join(' · ');
+      ]).filter(Boolean).join(' · ');
       return '<details class="k-item' + (i.pendente ? ' pendente' : '') + '">' +
         '<summary>' +
           '<div class="k-linha1"><span class="k-carro">' + escapeHtml(carro) + '</span>' +
-          '<span class="k-maq">' + escapeHtml(i.maquina) + '</span></div>' +
+          '<span class="k-maq' + (maquinaDe(i) === ABERTURA ? ' abertura' : '') + '">' + escapeHtml(maquinaDe(i) === ABERTURA ? 'Abertura' : i.maquina) + '</span></div>' +
           (detalhes ? '<div class="k-det">' + escapeHtml(detalhes) + '</div>' : '') +
           '<div class="k-rodape">' +
             (i.resultado ? '<span class="k-res ' + classeResultado(i.resultado) + '">' + escapeHtml(i.resultado) + '</span>' : '') +
@@ -362,7 +402,20 @@
   }
 
   $('k-busca').addEventListener('input', renderLista);
-  $('k-novo').addEventListener('click', function () { location.hash = 'anotar'; });
+  var maquinaSugerida = '';
+  $('k-novo').addEventListener('click', function () {
+    maquinaSugerida = filtroMaquina && filtroMaquina !== 'Outra' ? filtroMaquina : '';
+    location.hash = 'anotar';
+  });
+  // Cartão "Abertura veicular" junto das máquinas: mostra o que já abrimos.
+  $('k-cartao-abertura').addEventListener('click', function (e) {
+    e.preventDefault();
+    filtroMaquina = ABERTURA;
+    $('k-busca').value = '';
+    renderFiltros();
+    renderLista();
+    $('screen-tecnico').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   // A Central avisa quando a tela muda.
   window.addEventListener('central:tela', function (e) {

@@ -1056,11 +1056,13 @@ function salvarOrcamento(o, sessao) {
 // O que a equipe já fez em cada máquina (KD, VVDi, KM100, Tank 2M2...):
 // carro, serviço, chip, arquivo, chave, resultado e como foi feito. Fica na
 // aba "Caderno tecnico"; o app busca tudo e pesquisa no próprio aparelho.
-// Dá para corrigir ou acrescentar linhas direto na planilha.
+// Dá para corrigir ou acrescentar linhas direto na planilha. Na categoria
+// "Abertura veicular" vão ferramenta, lâmina, por onde abriu e tempo.
 
 var CADERNO_SHEET = 'Caderno tecnico';
 var CADERNO_COLUMNS = ['Data', 'Máquina', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Serviço', 'Chip / transponder',
-  'Arquivo / código', 'Chave', 'Resultado', 'Como foi feito', 'Quem', 'Usuário (login)', 'Aparelho', 'ID'];
+  'Arquivo / código', 'Chave', 'Ferramenta', 'Lâmina / perfil', 'Por onde abriu', 'Tempo (min)', 'Resultado',
+  'Como foi feito', 'Quem', 'Usuário (login)', 'Aparelho', 'ID'];
 var CADERNO_RESULTADOS = ['Deu certo', 'Deu com ressalva', 'Não deu'];
 
 function salvarCaderno(a, sessao) {
@@ -1087,6 +1089,8 @@ function salvarCaderno(a, sessao) {
     return /^[=+\-@]/.test(t) ? "'" + t : t;
   }
   var servico = Array.isArray(a.servico) ? a.servico.join(', ') : String(a.servico || '');
+  var ferramenta = Array.isArray(a.ferramenta) ? a.ferramenta.join(', ') : String(a.ferramenta || '');
+  var tempo = String(a.tempo == null ? '' : a.tempo).replace(/\D/g, '').slice(0, 4);
   var quando = new Date(a.criadoEm);
   if (isNaN(quando.getTime())) quando = new Date();
 
@@ -1108,7 +1112,9 @@ function salvarCaderno(a, sessao) {
       'Data': quando, 'Máquina': seguro(maquina, 40), 'Tipo': seguro(v.tipo, 10),
       'Marca': seguro(v.marca, 40), 'Modelo': seguro(v.modelo, 60), 'Ano': textoSeguro(seguro(v.ano, 12)),
       'Serviço': seguro(servico, 200), 'Chip / transponder': seguro(a.chip, 60),
-      'Arquivo / código': seguro(a.arquivo, 120), 'Chave': seguro(a.chave, 60), 'Resultado': resultado,
+      'Arquivo / código': seguro(a.arquivo, 120), 'Chave': seguro(a.chave, 60),
+      'Ferramenta': seguro(ferramenta, 120), 'Lâmina / perfil': seguro(a.perfil, 40),
+      'Por onde abriu': seguro(a.porOnde, 40), 'Tempo (min)': tempo ? Number(tempo) : '', 'Resultado': resultado,
       'Como foi feito': seguro(a.procedimento, 3000), 'Quem': seguro(a.quem, 60),
       'Usuário (login)': usuario, 'Aparelho': seguro(a.aparelho, 160), 'ID': id,
     }));
@@ -1143,6 +1149,8 @@ function listarCaderno() {
       marca: val(r, 'Marca'), modelo: val(r, 'Modelo'), ano: val(r, 'Ano'),
       servico: val(r, 'Serviço'), chip: val(r, 'Chip / transponder'), arquivo: val(r, 'Arquivo / código'),
       chave: val(r, 'Chave'), resultado: val(r, 'Resultado'), procedimento: val(r, 'Como foi feito'),
+      ferramenta: val(r, 'Ferramenta'), perfil: val(r, 'Lâmina / perfil'), porOnde: val(r, 'Por onde abriu'),
+      tempo: val(r, 'Tempo (min)'),
       quem: val(r, 'Quem'),
     };
     if (!(item.maquina || item.marca || item.modelo)) continue;

@@ -397,6 +397,28 @@ function rows(name) {
   check('ao voltar a internet a anotação sobe, sem duplicar', cad.length === 3 && cad.filter((x) => x['Modelo'] === 'HB20').length === 1 && await pk.isHidden('#k-fila') && (await pk.$$('.k-item.pendente')).length === 0, cad.length + ' linhas');
   const kv = JSON.parse(gas(JSON.stringify({ action: 'caderno', anotacao: { id: 'k-x', maquina: 'KD', veiculo: {} } })));
   check('anotação sem carro é recusada', !kv.ok && /sem o carro/.test(kv.error));
+  // Abertura veicular: campos próprios, pelo cartão junto das máquinas.
+  await pk.click('#k-cartao-abertura');
+  check('cartão Abertura filtra o caderno', (await pk.getAttribute('#k-filtros button[data-value="Abertura veicular"]', 'class')).includes('active') && /Nada encontrado|Nenhuma/.test(await pk.textContent('#k-lista')));
+  await pk.click('#k-novo');
+  await pk.waitForSelector('#screen-anotar:not([hidden])');
+  check('anotar a partir da Abertura já marca a categoria e troca os campos', (await pk.getAttribute('#k-maquina button[data-value="Abertura veicular"]', 'class')).includes('active') && await pk.isVisible('#k-abertura') && await pk.isHidden('#k-feito'));
+  await pk.fill('#k-veiculo input[list]', 'Volkswagen');
+  await pk.fill('#k-veiculo .veiculo-grid .field:nth-child(2) input', 'Gol');
+  await pk.fill('#k-veiculo .veiculo-grid .field:nth-child(3) input', '2012');
+  await pk.click('#k-ferramenta button[data-value="Lishi"]');
+  await pk.fill('#k-perfil', 'HU66');
+  await pk.fill('#k-tempo', '4 min');
+  await pk.click('#k-por-onde button[data-value="Porta do motorista"]');
+  await pk.click('#k-resultado button[data-value="Deu certo"]');
+  await pk.screenshot({ path: OUT + 'abertura.png', fullPage: true });
+  await pk.click('#k-salvar');
+  await pk.waitForSelector('#screen-tecnico:not([hidden])');
+  await pk.waitForTimeout(1200);
+  const ab = rows('Caderno tecnico').find((x) => x['Modelo'] === 'Gol');
+  check('abertura gravada com ferramenta, lâmina, porta e tempo', ab && ab['Máquina'] === 'Abertura veicular' && ab['Ferramenta'] === 'Lishi' && ab['Lâmina / perfil'] === 'HU66' && ab['Por onde abriu'] === 'Porta do motorista' && ab['Tempo (min)'] === 4 && ab['Chip / transponder'] === '', JSON.stringify(ab));
+  check('abertura aparece no filtro Abertura', (await pk.$$('.k-item')).length === 1 && /Lishi · Lâmina HU66 · Porta do motorista · 4 min/.test(await pk.textContent('#k-lista')), await pk.textContent('#k-lista'));
+  await pk.screenshot({ path: OUT + 'caderno-abertura.png', fullPage: false });
   const kf = JSON.parse(gas(JSON.stringify({ action: 'caderno', anotacao: { id: 'k-y', maquina: '=HYPERLINK("x")', veiculo: { marca: '+cmd' }, resultado: 'Deu certo' } })));
   const kUlt = rows('Caderno tecnico');
   const ultK = kUlt[kUlt.length - 1];

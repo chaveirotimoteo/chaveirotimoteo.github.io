@@ -79,6 +79,12 @@ guarda no aparelho e busca por qualquer coisa (carro, ano, chip, arquivo,
 quem fez), com filtro por máquina; linhas escritas à mão na aba também
 aparecem. Código em `app/assets/caderno.js`.
 
+Categoria **Abertura veicular**: escolhida no lugar da máquina (ou pelo
+cartão "Abertura veicular" abaixo das máquinas, que filtra o caderno). Troca
+chip, arquivo e chave por ferramenta (Lishi, cunha/bolsa de ar, haste,
+gazua, decodificador), lâmina/perfil (ex.: HU66), por onde abriu e tempo em
+minutos.
+
 ## Recibo digital
 
 Ícone **Recibo digital** na tela inicial, parecido com o orçamento, para um

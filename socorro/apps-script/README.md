@@ -287,8 +287,10 @@ Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparec
 Nova aba **Caderno tecnico** (criada sozinha na primeira anotação): o que a
 equipe já fez em cada máquina, anotado na tela Técnico da Central. Colunas:
 Data, Máquina, Tipo, Marca, Modelo, Ano, Serviço, Chip / transponder,
-Arquivo / código, Chave, Resultado, Como foi feito, Quem, Usuário (login),
-Aparelho e ID.
+Arquivo / código, Chave, Ferramenta, Lâmina / perfil, Por onde abriu,
+Tempo (min), Resultado, Como foi feito, Quem, Usuário (login), Aparelho e ID.
+As quatro do meio são da categoria **Abertura veicular** (Máquina =
+"Abertura veicular").
 
 - Ação `caderno`: grava, sem login (a Central não pede login), no máximo 60
   a cada 10 minutos, sem duplicar o que o app reenvia.

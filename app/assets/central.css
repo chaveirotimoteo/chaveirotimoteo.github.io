@@ -254,3 +254,8 @@ body .tiles .tile:last-child:nth-child(even){grid-column:1 / -1;flex-direction:r
 #k-resultado button{font-size:.84rem;}
 .k-proc{margin-top:14px;}
 #k-salvar{margin:4px 0 8px;}
+/* Abertura veicular: cartão deitado na largura toda, abaixo das máquinas */
+.maquina-abertura{grid-column:1 / -1;flex-direction:row;align-items:center;gap:14px;}
+.maquina-abertura .maq-foto{width:96px;flex:none;margin:0;}
+.maq-texto{display:flex;flex-direction:column;gap:4px;}
+.k-maq.abertura{color:#9fd8ff;background:rgba(120,190,255,.10);border-color:rgba(120,190,255,.35);}

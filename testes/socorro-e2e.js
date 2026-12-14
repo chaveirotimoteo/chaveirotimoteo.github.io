@@ -322,6 +322,87 @@ function rows(name) {
   check('orçamento sem itens é recusado', !orcVazio.ok);
   await po.close();
 
+  // ===== Caderno técnico (tela Técnico da Central) =====
+  const pk = await c.newPage();
+  pk.on('pageerror', (e) => errs.push(e.message));
+  await pk.goto(BASE + '/app/#tecnico');
+  await pk.waitForTimeout(600);
+  check('caderno vazio convida a anotar', /Nenhuma anotação ainda/.test(await pk.textContent('#k-lista')), await pk.textContent('#k-lista'));
+  await pk.click('#k-novo');
+  await pk.waitForSelector('#screen-anotar:not([hidden])');
+  check('anotar não mostra placa', await pk.isHidden('#k-veiculo .placa-input'));
+  await pk.click('#k-salvar');
+  check('anotar sem máquina é barrado', /Escolha a máquina/.test(await pk.textContent('#k-salvar-status')));
+  await pk.click('#k-maquina button[data-value="KM100"]');
+  await pk.fill('#k-veiculo input[list]', 'Audi');
+  await pk.fill('#k-veiculo .veiculo-grid .field:nth-child(2) input', 'A3');
+  await pk.fill('#k-veiculo .veiculo-grid .field:nth-child(3) input', '2015');
+  await pk.click('#k-servico button[data-value="Todas perdidas"]');
+  await pk.click('#k-servico button[data-value="Leitura de PIN"]');
+  await pk.fill('#k-chip', 'ID48');
+  await pk.fill('#k-arquivo', '4D0837231R');
+  await pk.click('#k-chave button[data-value="Paralela"]');
+  await pk.fill('#k-proc', 'Pelo OBD.\nLeu o PIN direto, com internet na máquina.');
+  await pk.fill('#k-quem', 'Tiago');
+  await pk.reload();
+  await pk.waitForTimeout(500);
+  check('rascunho da anotação sobrevive a recarregar', (await pk.inputValue('#k-chip')) === 'ID48' && (await pk.getAttribute('#k-maquina button[data-value="KM100"]', 'class')).includes('active'));
+  await pk.screenshot({ path: OUT + 'anotar.png', fullPage: true });
+  await pk.click('#k-salvar');
+  check('resultado é obrigatório', /resultado/.test(await pk.textContent('#k-salvar-status')));
+  await pk.click('#k-resultado button[data-value="Deu certo"]');
+  await pk.click('#k-salvar');
+  await pk.waitForSelector('#screen-tecnico:not([hidden])');
+  await pk.waitForTimeout(1200);
+  let cad = rows('Caderno tecnico');
+  check('anotação gravada na aba Caderno tecnico', cad.length === 1 && cad[0]['Máquina'] === 'KM100' && cad[0]['Marca'] === 'Audi' && cad[0]['Modelo'] === 'A3' && String(cad[0]['Ano']) === '2015' &&
+    cad[0]['Serviço'] === 'Todas perdidas, Leitura de PIN' && cad[0]['Chip / transponder'] === 'ID48' && cad[0]['Arquivo / código'] === '4D0837231R' && cad[0]['Chave'] === 'Paralela' &&
+    cad[0]['Resultado'] === 'Deu certo' && /OBD/.test(cad[0]['Como foi feito']) && cad[0]['Quem'] === 'Tiago', JSON.stringify(cad[0]));
+  check('depois de salvar, formulário limpo', await pk.evaluate(() => !localStorage.getItem('caderno-rascunho')));
+  // Linha escrita à mão na planilha (sem ID) também aparece.
+  sheets['Caderno tecnico'].appendRow([new Date(), 'KD', 'Carro', 'Chevrolet', 'Cruze', '2019', 'Cópia de chave', 'ID46', 'Cruze KeylessGo', 'Universal', 'Deu certo', 'Gerou na KD', 'Willian', '', '', '']);
+  await pk.evaluate(() => { location.hash = '#'; });
+  await pk.waitForTimeout(200);
+  await pk.evaluate(() => { location.hash = '#tecnico'; });
+  await pk.waitForTimeout(1000);
+  check('lista mostra a anotação e a linha escrita à mão', (await pk.$$('.k-item')).length === 2, String((await pk.$$('.k-item')).length));
+  await pk.fill('#k-busca', 'audi a3 id48');
+  check('busca por carro e chip acha', (await pk.$$('.k-item')).length === 1 && /Audi A3 2015/.test(await pk.textContent('#k-lista')));
+  await pk.fill('#k-busca', '4d0837231');
+  check('busca por parte do arquivo acha', (await pk.$$('.k-item')).length === 1);
+  await pk.fill('#k-busca', 'hilux');
+  check('busca sem resultado convida a anotar', /Nada encontrado/.test(await pk.textContent('#k-lista')));
+  await pk.fill('#k-busca', '');
+  await pk.click('#k-filtros button[data-value="KD"]');
+  check('filtro por máquina', (await pk.$$('.k-item')).length === 1 && /Cruze/.test(await pk.textContent('#k-lista')));
+  await pk.click('#k-filtros button[data-value=""]');
+  await pk.click('.k-item summary >> text=Audi A3');
+  check('tocar abre o passo a passo', await pk.isVisible('.k-proc-texto >> text=Leu o PIN direto'));
+  await pk.screenshot({ path: OUT + 'caderno.png', fullPage: true });
+  // Sem internet: guarda, mostra como pendente e sobe depois, sem duplicar.
+  await c.setOffline(true);
+  await pk.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await pk.click('#k-novo');
+  await pk.click('#k-maquina button[data-value="VVDi"]');
+  await pk.fill('#k-veiculo input[list]', 'Hyundai');
+  await pk.fill('#k-veiculo .veiculo-grid .field:nth-child(2) input', 'HB20');
+  await pk.click('#k-resultado button[data-value="Não deu"]');
+  await pk.click('#k-salvar');
+  await pk.waitForTimeout(500);
+  check('sem internet: aparece como pendente e com aviso', (await pk.$$('.k-item.pendente')).length === 1 && await pk.isVisible('#k-fila'), await pk.textContent('#k-fila'));
+  await c.setOffline(false);
+  await pk.evaluate(() => window.dispatchEvent(new Event('online')));
+  await pk.waitForTimeout(1200);
+  cad = rows('Caderno tecnico');
+  check('ao voltar a internet a anotação sobe, sem duplicar', cad.length === 3 && cad.filter((x) => x['Modelo'] === 'HB20').length === 1 && await pk.isHidden('#k-fila') && (await pk.$$('.k-item.pendente')).length === 0, cad.length + ' linhas');
+  const kv = JSON.parse(gas(JSON.stringify({ action: 'caderno', anotacao: { id: 'k-x', maquina: 'KD', veiculo: {} } })));
+  check('anotação sem carro é recusada', !kv.ok && /sem o carro/.test(kv.error));
+  const kf = JSON.parse(gas(JSON.stringify({ action: 'caderno', anotacao: { id: 'k-y', maquina: '=HYPERLINK("x")', veiculo: { marca: '+cmd' }, resultado: 'Deu certo' } })));
+  const kUlt = rows('Caderno tecnico');
+  const ultK = kUlt[kUlt.length - 1];
+  check('fórmula digitada vira texto na planilha', kf.ok && ultK['Máquina'] === '=HYPERLINK("x")' && ultK['Marca'] === '+cmd', JSON.stringify([ultK['Máquina'], ultK['Marca']]));
+  await pk.close();
+
   // Finalizar o registro antigo (colunas novas acrescentadas depois)
   await p.click('.service-card >> text=Cliente Antigo');
   await p.click('#detail-body button[data-action="finalizar"]');

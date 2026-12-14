@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="../shared/futuro.css?v=2">
-<link rel="stylesheet" href="assets/central.css?v=23">
+<link rel="stylesheet" href="assets/central.css?v=24">
 <!-- Fotos da chave da abertura: baixam já no início, junto com o CSS. -->
 <link rel="preload" as="image" href="../shared/chave/frente-p.webp?v=5">
 <link rel="preload" as="image" href="../shared/chave/verso-p.webp?v=5">
@@ -385,7 +385,7 @@
         </span>
         <span class="tile-text">
           <span class="tile-title">Técnico</span>
-          <span class="tile-sub">KD, VVDi, KM100 e Tank 2M2</span>
+          <span class="tile-sub">Caderno técnico e tabelas das máquinas</span>
         </span>
       </a>
 
@@ -528,7 +528,26 @@
   <!-- ===== Técnico: um botão por máquina (foto em app/img/tecnico/),
        cada um abre a planilha da máquina no Google Planilhas. ===== -->
   <section class="screen" id="screen-tecnico" hidden>
-    <p class="maq-intro">Tabelas e guias das máquinas. Toque para abrir a planilha.</p>
+    <!-- Caderno técnico: o que a equipe já fez em cada máquina (assets/caderno.js) -->
+    <div class="caderno">
+      <div class="caderno-topo">
+        <div>
+          <div class="card-title">Caderno técnico</div>
+          <p class="hint">O que já fizemos: carro, máquina, chip, arquivo e como foi.</p>
+        </div>
+      </div>
+      <button class="btn" id="k-novo" type="button">+ Anotar o que fizemos</button>
+      <div class="fila-aviso" id="k-fila" hidden></div>
+      <div class="field search-field">
+        <input type="search" id="k-busca" placeholder="Buscar: A3, Cruze 2019, ID46, KM100..." autocomplete="off">
+      </div>
+      <div class="k-filtros" id="k-filtros"></div>
+      <div id="k-status"></div>
+      <div id="k-lista"></div>
+    </div>
+
+    <div class="card-title maq-titulo">Tabelas das máquinas</div>
+    <p class="maq-intro">Toque para abrir a planilha.</p>
     <div class="maquinas">
       <a class="maquina" href="https://docs.google.com/spreadsheets/d/1_1Wbm9siL9g04oC5ybOXvgGzFyti68ws/edit?gid=1431448547#gid=1431448547" target="_blank" rel="noopener">
         <span class="maq-foto maq-kd"><img src="img/tecnico/kd.webp?v=1" alt="KD-X4" loading="lazy">
@@ -560,6 +579,62 @@
       </a>
     </div>
     <p class="hint center">As tabelas abrem no Google Planilhas (no celular, no app Planilhas se estiver instalado).</p>
+  </section>
+
+  <!-- ===== Caderno técnico: anotar ===== -->
+  <section class="screen" id="screen-anotar" hidden>
+    <div class="card">
+      <div class="card-title">Máquina *</div>
+      <div class="chip-grid" id="k-maquina"></div>
+      <div class="field" id="k-maquina-outra-campo" hidden>
+        <label for="k-maquina-outra">Qual máquina?</label>
+        <input type="text" id="k-maquina-outra" placeholder="Ex.: Xtool, Lonsdor..." autocomplete="off" autocapitalize="words">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Veículo *</div>
+      <div id="k-veiculo"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">O que foi feito</div>
+      <div class="field">
+        <label>Serviço <span class="label-hint">(pode marcar mais de um)</span></label>
+        <div class="chip-grid k-chips-largos" id="k-servico"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="k-chip">Chip / transponder</label>
+          <input type="text" id="k-chip" list="k-chips" placeholder="Ex.: ID46" autocomplete="off" autocapitalize="characters">
+          <datalist id="k-chips"></datalist>
+        </div>
+        <div class="field">
+          <label for="k-arquivo">Arquivo / código</label>
+          <input type="text" id="k-arquivo" placeholder="Ex.: 4D0837231R" autocomplete="off">
+        </div>
+      </div>
+      <div class="field">
+        <label>Chave usada</label>
+        <div class="chip-grid" id="k-chave"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Resultado *</div>
+      <div class="segmented three" id="k-resultado"></div>
+      <div class="field k-proc">
+        <label for="k-proc">Como foi feito <span class="label-hint">(passo a passo, dicas, o que não funcionou)</span></label>
+        <textarea id="k-proc" rows="4" placeholder="Ex.: pelo OBD, leu o PIN direto, precisou de internet na máquina..."></textarea>
+      </div>
+      <div class="field">
+        <label for="k-quem">Quem fez</label>
+        <input type="text" id="k-quem" placeholder="Seu nome" autocomplete="off" autocapitalize="words">
+      </div>
+    </div>
+
+    <button class="btn" id="k-salvar" type="button">Salvar no caderno</button>
+    <div id="k-salvar-status"></div>
   </section>
 
   <!-- ===== Recibo digital: parecido com o orçamento, mas um valor só ===== -->
@@ -648,9 +723,10 @@
 
 <script src="assets/empresa.js"></script>
 <script src="assets/pdf.js"></script>
-<script src="../shared/veiculo.js?v=1"></script>
+<script src="../shared/veiculo.js?v=2"></script>
 <script src="../shared/tabela-fonte.js?v=2"></script>
-<script src="assets/app.js?v=7"></script>
+<script src="assets/app.js?v=8"></script>
+<script src="assets/caderno.js?v=1"></script>
 <script src="../shared/reportar.js?v=2" data-depois="main"></script>
 </body>
 </html>

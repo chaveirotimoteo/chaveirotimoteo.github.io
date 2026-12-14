@@ -150,7 +150,8 @@
     '': { el: 'screen-home', titulo: 'Central', tagline: 'Central da equipe' },
     orcamento: { el: 'screen-orcamento', titulo: 'Orçamento', tagline: 'Novo orçamento' },
     orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
-    tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Tabelas das máquinas' },
+    tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Caderno e tabelas' },
+    anotar: { el: 'screen-anotar', titulo: 'Anotar', tagline: 'Caderno técnico' },
     recibo: { el: 'screen-recibo', titulo: 'Recibo', tagline: 'Recibo digital' },
   };
   var veioDoInicio = false;
@@ -177,12 +178,16 @@
     if (name === 'orcamento') openOrcamento();
     if (name === 'orcamentos') { renderHistorico(); atualizarAvisoFila(); }
     if (name === 'recibo') openRecibo();
+    // Telas que moram em outros arquivos (assets/caderno.js) ouvem isto.
+    window.dispatchEvent(new CustomEvent('central:tela', { detail: name }));
   }
 
-  $('back-btn').addEventListener('click', function () {
+  // Anotar sempre volta para o Técnico; as outras telas, para o início.
+  function voltar() {
     if (veioDoInicio) history.back();
-    else location.hash = '';
-  });
+    else location.hash = rotaAtual === 'anotar' ? 'tecnico' : '';
+  }
+  $('back-btn').addEventListener('click', voltar);
 
   // ===== Início =====
   function renderHome() {
@@ -1525,6 +1530,14 @@
   document.querySelectorAll('.modal-backdrop').forEach(function (m) {
     m.addEventListener('click', function (e) { if (e.target === m) closeModal(m); });
   });
+
+  // O que as telas de outros arquivos (assets/caderno.js) usam daqui.
+  window.Central = {
+    API_URL: SOCORRO_API_URL,
+    quemUsa: quemUsa,
+    voltar: voltar,
+    rota: function () { return rotaAtual; },
+  };
 
   // ===== Início =====
   window.addEventListener('hashchange', route);

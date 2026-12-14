@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-12-2';
+var CODE_VERSION = '2026-12-14-1';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -243,6 +243,7 @@ function conferirAbas() {
     { nome: USERS_SHEET, cols: USER_COLUMNS, usuarios: true },
     { nome: REPORTES_SHEET, cols: REPORTES_COLUMNS },
     { nome: ORCAMENTOS_SHEET, cols: ORCAMENTOS_COLUMNS, idOrc: true },
+    { nome: CADERNO_SHEET, cols: CADERNO_COLUMNS },
   ];
   abas.forEach(function (a) {
     out.push('');
@@ -351,6 +352,15 @@ function handleRequest(e) {
     // (a Central não pede login). Se houver sessão, sai com o e-mail.
     if (body.action === 'orcamento') {
       return jsonOut({ ok: true, id: salvarOrcamento(body.orcamento || {}, body.sessao) });
+    }
+
+    // Caderno técnico (o que a equipe já fez em cada máquina): também sem
+    // login, como o resto da Central.
+    if (body.action === 'caderno') {
+      return jsonOut({ ok: true, id: salvarCaderno(body.anotacao || {}, body.sessao) });
+    }
+    if (body.action === 'cadernoLista') {
+      return jsonOut({ ok: true, itens: listarCaderno() });
     }
 
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
@@ -1039,6 +1049,106 @@ function salvarOrcamento(o, sessao) {
     lock.releaseLock();
   }
   return id;
+}
+
+// ===================== Caderno técnico (Central) =====================
+//
+// O que a equipe já fez em cada máquina (KD, VVDi, KM100, Tank 2M2...):
+// carro, serviço, chip, arquivo, chave, resultado e como foi feito. Fica na
+// aba "Caderno tecnico"; o app busca tudo e pesquisa no próprio aparelho.
+// Dá para corrigir ou acrescentar linhas direto na planilha.
+
+var CADERNO_SHEET = 'Caderno tecnico';
+var CADERNO_COLUMNS = ['Data', 'Máquina', 'Tipo', 'Marca', 'Modelo', 'Ano', 'Serviço', 'Chip / transponder',
+  'Arquivo / código', 'Chave', 'Resultado', 'Como foi feito', 'Quem', 'Usuário (login)', 'Aparelho', 'ID'];
+var CADERNO_RESULTADOS = ['Deu certo', 'Deu com ressalva', 'Não deu'];
+
+function salvarCaderno(a, sessao) {
+  var id = String(a.id || '').slice(0, 40);
+  if (!id) throw new Error('Anotação sem identificação.');
+  var maquina = String(a.maquina || '').trim().slice(0, 40);
+  if (!maquina) throw new Error('Anotação sem máquina.');
+  var v = a.veiculo || {};
+  if (!String(v.marca || '').trim() && !String(v.modelo || '').trim()) throw new Error('Anotação sem o carro.');
+  var resultado = CADERNO_RESULTADOS.indexOf(a.resultado) >= 0 ? a.resultado : '';
+
+  // Freio contra abuso (sem login): no máximo 60 a cada 10 minutos.
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get('caderno-10min') || 0);
+  if (n >= 60) throw new Error('Muitas anotações agora. Tente de novo em alguns minutos.');
+  cache.put('caderno-10min', String(n + 1), 600);
+
+  var usuario = '';
+  if (sessao) {
+    try { usuario = lerSessao(sessao).email; } catch (e) { usuario = ''; }
+  }
+  function seguro(x, max) {
+    var t = String(x == null ? '' : x).trim().slice(0, max || 200);
+    return /^[=+\-@]/.test(t) ? "'" + t : t;
+  }
+  var servico = Array.isArray(a.servico) ? a.servico.join(', ') : String(a.servico || '');
+  var quando = new Date(a.criadoEm);
+  if (isNaN(quando.getTime())) quando = new Date();
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName(CADERNO_SHEET) || ss.insertSheet(CADERNO_SHEET);
+    var header = garantirColunas(sheet, CADERNO_COLUMNS);
+    // O app reenvia o que ficou sem resposta (sem internet): não duplica.
+    var ultima = sheet.getLastRow();
+    var cId = indiceCol(header, 'ID');
+    if (ultima > 1 && cId >= 0) {
+      var desde = Math.max(2, ultima - 499);
+      var ids = sheet.getRange(desde, cId + 1, ultima - desde + 1, 1).getValues();
+      for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === id) return id;
+    }
+    sheet.appendRow(linhaPorTitulo(header, {
+      'Data': quando, 'Máquina': seguro(maquina, 40), 'Tipo': seguro(v.tipo, 10),
+      'Marca': seguro(v.marca, 40), 'Modelo': seguro(v.modelo, 60), 'Ano': textoSeguro(seguro(v.ano, 12)),
+      'Serviço': seguro(servico, 200), 'Chip / transponder': seguro(a.chip, 60),
+      'Arquivo / código': seguro(a.arquivo, 120), 'Chave': seguro(a.chave, 60), 'Resultado': resultado,
+      'Como foi feito': seguro(a.procedimento, 3000), 'Quem': seguro(a.quem, 60),
+      'Usuário (login)': usuario, 'Aparelho': seguro(a.aparelho, 160), 'ID': id,
+    }));
+  } finally {
+    lock.releaseLock();
+  }
+  return id;
+}
+
+// Todas as anotações, da mais nova para a mais antiga (até 3000). Linhas
+// escritas à mão na planilha também entram, mesmo sem ID.
+function listarCaderno() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CADERNO_SHEET);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var values = sheet.getDataRange().getValues();
+  var header = values[0];
+  var c = {};
+  CADERNO_COLUMNS.forEach(function (nome) { c[nome] = indiceCol(header, nome); });
+  function val(r, nome) {
+    var i = c[nome];
+    if (i < 0) return '';
+    var x = r[i];
+    if (x instanceof Date) return x.toISOString();
+    return x == null ? '' : String(x);
+  }
+  var out = [];
+  for (var i = values.length - 1; i >= 1 && out.length < 3000; i--) {
+    var r = values[i];
+    var item = {
+      id: val(r, 'ID') || ('linha-' + (i + 1)),
+      data: val(r, 'Data'), maquina: val(r, 'Máquina'), tipo: val(r, 'Tipo'),
+      marca: val(r, 'Marca'), modelo: val(r, 'Modelo'), ano: val(r, 'Ano'),
+      servico: val(r, 'Serviço'), chip: val(r, 'Chip / transponder'), arquivo: val(r, 'Arquivo / código'),
+      chave: val(r, 'Chave'), resultado: val(r, 'Resultado'), procedimento: val(r, 'Como foi feito'),
+      quem: val(r, 'Quem'),
+    };
+    if (!(item.maquina || item.marca || item.modelo)) continue;
+    out.push(item);
+  }
+  return out;
 }
 
 function getOrCreateFolder(name) {

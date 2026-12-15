@@ -1,9 +1,9 @@
-const CACHE = 'socorro-v9';
+const CACHE = 'socorro-v10';
 const ASSETS = [
   './',
   './index.html',
-  './assets/style.css',
-  './assets/app.js',
+  './assets/style.css?v=2',
+  './assets/app.js?v=2',
   './assets/logo.svg',
   './manifest.json',
   '../shared/logo.png?v=1',
@@ -30,8 +30,9 @@ self.addEventListener('activate', (e) => {
 });
 
 // Rede primeiro, cache só como reserva do "esqueleto" do app (pra abrir
-// rápido/offline). Os dados dos atendimentos vêm sempre da planilha via
-// POST e não são cacheados aqui — exigem conexão. As fotos também não:
+// rápido/offline). Os dados dos atendimentos vêm da planilha via POST e
+// não são cacheados aqui (o app.js guarda só a última lista, para abrir
+// direto, e apaga ao sair da conta). As fotos também não:
 // chegam pela API já autenticada e ficam só na memória da página.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;

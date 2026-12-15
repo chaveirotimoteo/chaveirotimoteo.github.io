@@ -281,3 +281,24 @@ em qualquer aba, inclusive o ID, que não precisa mais ficar na coluna A.
 Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
 Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
 `Versão implantada: 2026-12-12-2` e a parte "Abas da planilha".
+
+## Caderno técnico (versão 2026-12-14-1)
+
+Nova aba **Caderno tecnico** (criada sozinha na primeira anotação): o que a
+equipe já fez em cada máquina, anotado na tela Técnico da Central. Colunas:
+Data, Máquina, Tipo, Marca, Modelo, Ano, Serviço, Chip / transponder,
+Arquivo / código, Chave, Ferramenta, Lâmina / perfil, Por onde abriu,
+Tempo (min), Resultado, Como foi feito, Quem, Usuário (login), Aparelho e ID.
+As quatro do meio são da categoria **Abertura veicular** (Máquina =
+"Abertura veicular").
+
+- Ação `caderno`: grava, sem login (a Central não pede login), no máximo 60
+  a cada 10 minutos, sem duplicar o que o app reenvia.
+- Ação `cadernoLista`: devolve as anotações (até 3000, as mais novas
+  primeiro) para a busca do app. Linhas escritas à mão na aba também vão,
+  mesmo sem ID. Dá para corrigir qualquer anotação direto na planilha.
+- `?diag=1` também confere esta aba.
+
+Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
+Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
+`Versão implantada: 2026-12-14-1`.

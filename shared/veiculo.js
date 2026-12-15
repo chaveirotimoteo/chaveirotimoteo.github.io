@@ -14,6 +14,7 @@
  *   var v = Veiculo.montar(elemento, {
  *     valor: { tipo, placa, marca, modelo, ano },
  *     comTipo: true,                       // mostra Carro/Moto
+ *     semPlaca: false,                     // true: esconde a placa
  *     buscar: function (placa) { return Promise<{tipo,marca,modelo,ano}|null> },
  *     aoMudar: function (valor) {},
  *   });
@@ -67,7 +68,7 @@
           '<button type="button" data-value="Carro">Carro</button>' +
           '<button type="button" data-value="Moto">Moto</button>' +
         '</div></div>') +
-      '<div class="field"><label for="' + id + '-placa">Placa</label>' +
+      '<div class="field"' + (opcoes.semPlaca ? ' hidden' : '') + '><label for="' + id + '-placa">Placa</label>' +
         '<div class="placa-campo">' +
           '<div class="placa">' +
             '<div class="placa-topo"><span class="br">BR</span>BRASIL<span class="bandeira"></span></div>' +

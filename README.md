@@ -65,6 +65,26 @@ KD-X2/KD-X4, **Mini VVDi**, **KM100 Autel**, **Tank 2M2**), cada um abre a
 planilha da máquina no Google Planilhas. Os links ficam em `app/index.html`
 (seção `screen-tecnico`) e as fotos das máquinas em `app/img/tecnico/`.
 
+### Caderno técnico
+
+No alto da tela Técnico: o que a equipe **já fez** em cada máquina, para
+consultar depois ("já fizemos Audi A3 com a KM100?"). **+ Anotar o que
+fizemos** abre um formulário curto: máquina (KD, VVDi, KM100, Tank 2M2 ou
+outra), carro (marca, modelo, ano), serviço (vários), chip/transponder,
+arquivo/código, chave usada, resultado (deu certo, com ressalva, não deu),
+como foi feito e quem fez. Vai para a aba `Caderno tecnico` da planilha dos
+socorros, sem login, como os orçamentos; sem internet fica numa fila no
+aparelho e sobe sozinho, sem duplicar. A lista baixa tudo da planilha,
+guarda no aparelho e busca por qualquer coisa (carro, ano, chip, arquivo,
+quem fez), com filtro por máquina; linhas escritas à mão na aba também
+aparecem. Código em `app/assets/caderno.js`.
+
+Categoria **Abertura veicular**: escolhida no lugar da máquina (ou pelo
+cartão "Abertura veicular" abaixo das máquinas, que filtra o caderno). Troca
+chip, arquivo e chave por ferramenta (Lishi, cunha/bolsa de ar, haste,
+gazua, decodificador), lâmina/perfil (ex.: HU66), por onde abriu e tempo em
+minutos.
+
 ## Recibo digital
 
 Ícone **Recibo digital** na tela inicial, parecido com o orçamento, para um

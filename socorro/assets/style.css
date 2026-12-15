@@ -242,3 +242,10 @@ main{padding:8px 16px 96px;max-width:720px;margin:0 auto;}
   background:var(--surface-2);color:var(--text);font-size:.88rem;font-weight:600;cursor:pointer;
 }
 .chip-grid button.active{background:var(--primary);color:var(--primary-contrast);border-color:transparent;}
+
+/* Celular que já entrou: sem tela de login ao abrir. */
+.ja-entrou .login-screen{display:none;}
+/* Sem conexão: a lista mostrada é a guardada no celular. */
+.aviso-conexao{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:10px 14px 0;padding:10px 12px;border-radius:12px;
+  background:rgba(224,182,63,.10);border:1px solid rgba(224,182,63,.35);font-size:.84rem;line-height:1.35;}
+.aviso-conexao .btn{width:auto;flex:none;padding:7px 11px;margin:0;font-size:.8rem;}

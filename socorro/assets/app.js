@@ -183,6 +183,11 @@
   // (~1 hora) fica só enquanto o app estiver aberto (sessionStorage).
   const CHAVE_LOGIN = 'socorro-sessao';
   const CHAVE_SESSAO = 'socorro-crachá';
+  // Quem entrou e a última lista de cada livro: com isso o app abre direto
+  // na lista, sem tela de "Verificando acesso", e confere por trás.
+  const CHAVE_USUARIO = 'socorro-usuario';
+  const CHAVE_LISTA = 'socorro-lista-' + LIVRO;
+  const CHAVES_LISTAS = ['socorro-lista-socorro', 'socorro-lista-comercial'];
   let sessao = null;
   try { sessao = localStorage.getItem(CHAVE_LOGIN); } catch (e) { sessao = null; }
 
@@ -195,9 +200,20 @@
     try { sessionStorage.setItem(CHAVE_SESSAO, token); } catch (e) { /* modo privado: só na memória */ }
   }
 
+  function lerGuardado(chave) {
+    try { const v = localStorage.getItem(chave); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  }
+  function guardar(chave, valor) {
+    try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) { /* cheio ou modo privado */ }
+  }
+
+  // Ao sair (ou perder o acesso) apaga também o usuário e as listas
+  // guardadas: os dados dos clientes não ficam no celular.
   function esquecerCracha() {
     sessao = null;
     try { localStorage.removeItem(CHAVE_LOGIN); } catch (e) { /* nada a fazer */ }
+    try { localStorage.removeItem(CHAVE_USUARIO); } catch (e) { /* nada a fazer */ }
+    CHAVES_LISTAS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* nada a fazer */ } });
     try { sessionStorage.removeItem(CHAVE_SESSAO); } catch (e) { /* nada a fazer */ }
   }
 
@@ -265,6 +281,7 @@
     if (!manterCracha) esquecerCracha();
     currentUser = null;
     appEl.hidden = true;
+    document.documentElement.classList.remove('ja-entrou');
     loginScreen.style.display = 'flex';
     if (message) setStatusMsg(loginStatus, message, 'err');
   }
@@ -289,6 +306,7 @@
         throw new Error('O Apps Script ainda está na versão antiga, sem a aba de serviços do horário comercial. Atualize o Code.gs e publique uma nova versão (veja socorro/apps-script/README.md).');
       }
       currentUser = res.user;
+      guardar(CHAVE_USUARIO, res.user);
       if (res.sessao) {
         // Daqui pra frente usa a sessão longa; o crachá do Google não é mais preciso.
         guardarSessao(res.sessao);
@@ -350,19 +368,72 @@
   }
 
   // ===== Lista de atendimentos =====
-  async function loadItems() {
-    mainEl.innerHTML = '<div class="empty">' + (LIVRO === 'comercial' ? 'Carregando serviços...' : 'Carregando atendimentos...') + '</div>';
+  // temLista: já há uma lista na tela (a guardada no celular). Aí a
+  // atualização acontece por trás, sem apagar o que está sendo visto.
+  async function loadItems(temLista) {
+    if (!temLista) {
+      mainEl.innerHTML = '<div class="empty">' + (LIVRO === 'comercial' ? 'Carregando serviços...' : 'Carregando atendimentos...') + '</div>';
+    }
+    avisoConexao('');
     try {
-      const res = await api('list', { historico: verHistorico });
+      const historico = verHistorico;
+      const res = await api('list', { historico });
+      if (historico !== verHistorico) return; // trocou de lista no meio do caminho
       items = res.items || [];
       ocultos = res.ocultos || 0;
-      if (res.user) currentUser = res.user;
+      if (res.user) {
+        currentUser = res.user;
+        guardar(CHAVE_USUARIO, res.user);
+        renderUserChip();
+      }
+      if (!historico) guardar(CHAVE_LISTA, { items, ocultos, em: new Date().toISOString() });
       renderTabs();
       renderList();
     } catch (err) {
       if (err.authFailed) return showLogin(err.message);
-      mainEl.innerHTML = '<div class="empty">' + escapeHtml(err.message) + '</div>';
+      if (temLista) avisoConexao('Sem conexão com a planilha: mostrando a última lista guardada neste celular.');
+      else mainEl.innerHTML = '<div class="empty">' + escapeHtml(err.message) + '</div>';
     }
+  }
+
+  function avisoConexao(msg) {
+    let el = document.getElementById('aviso-conexao');
+    if (!msg) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'aviso-conexao';
+      el.className = 'aviso-conexao';
+      mainEl.parentNode.insertBefore(el, mainEl);
+    }
+    el.innerHTML = '<span>' + escapeHtml(msg) + '</span>';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn secondary';
+    btn.textContent = 'Tentar de novo';
+    btn.addEventListener('click', () => loadItems(true));
+    el.appendChild(btn);
+  }
+
+  // Celular que já entrou: mostra na hora quem é e a última lista guardada,
+  // e só depois confere com a planilha. A tela de login só volta se a
+  // planilha recusar a sessão (pessoa removida da equipe, sessão vencida)
+  // ou se a pessoa tocar em "Sair desta conta".
+  function abrirDireto() {
+    const usuario = lerGuardado(CHAVE_USUARIO);
+    if (!sessao || !usuario || !usuario.email) return false;
+    currentUser = usuario;
+    loginScreen.style.display = 'none';
+    appEl.hidden = false;
+    renderUserChip();
+    const guardada = lerGuardado(CHAVE_LISTA);
+    if (guardada && Array.isArray(guardada.items)) {
+      items = guardada.items;
+      ocultos = guardada.ocultos || 0;
+      renderTabs();
+      renderList();
+    }
+    loadItems(!!(guardada && Array.isArray(guardada.items)));
+    return true;
   }
 
   function renderUserChip() {
@@ -918,7 +989,7 @@
 
   // Celular que já entrou uma vez: vai direto para a lista, sem login.
   if (sessao) {
-    startSession();
+    if (!abrirDireto()) startSession();
   } else {
     const tokenSalvo = crachaGuardado();
     if (tokenSalvo) {

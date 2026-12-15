@@ -446,6 +446,32 @@ function rows(name) {
   ctx.Date = Date;
   check('nenhum crachá do Google guardado depois da sessão', (await p.evaluate(() => sessionStorage.getItem('socorro-crachá'))) === null);
 
+  // ===== Abre direto na lista, sem tela de "Verificando acesso" =====
+  // Planilha lenta (4 s): a lista guardada aparece na hora.
+  await p.route('https://script.google.com/**', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 4000));
+    r.fulfill({ contentType: 'application/json', body: gas(r.request().postData() || '') });
+  });
+  await p.goto(BASE + '/socorro/?livro=comercial');
+  await p.waitForTimeout(700);
+  check('abre direto: sem tela de login e com a lista guardada', await p.isHidden('#login-screen') && await p.isVisible('#app') && (await p.$$('.service-card')).length > 0 && !(await p.textContent('#login-status')).includes('Verificando'));
+  await p.waitForTimeout(4500);
+  check('depois confere com a planilha por trás, sem piscar', await p.isVisible('#app') && (await p.$$('.service-card')).length > 0);
+  // Sem conexão: continua na lista guardada, com aviso.
+  await p.unroute('https://script.google.com/**');
+  await p.route('https://script.google.com/**', (r) => r.abort());
+  await p.goto(BASE + '/socorro/?livro=comercial');
+  await p.waitForTimeout(1200);
+  check('sem conexão: mostra a última lista com aviso, sem pedir login', await p.isVisible('#app') && (await p.$$('.service-card')).length > 0 && await p.isVisible('#aviso-conexao') && await p.isHidden('#login-screen'));
+  await p.unroute('https://script.google.com/**');
+  await p.route('https://script.google.com/**', async (r) => {
+    r.fulfill({ contentType: 'application/json', body: gas(r.request().postData() || '') });
+  });
+  await p.click('#aviso-conexao button');
+  await p.waitForTimeout(1000);
+  check('"Tentar de novo" atualiza e o aviso some', !(await p.$('#aviso-conexao')));
+  await p.unroute('https://script.google.com/**');
+
   // ===== Tirar alguém da lista derruba a sessão dele na hora =====
   const sessAdmin = await p.evaluate(() => localStorage.getItem('socorro-sessao'));
   JSON.parse(gas(JSON.stringify({ action: 'saveUser', sessao: sessAdmin, livro: 'socorro', data: { email: 'tecnico@gmail.com', nome: 'Técnico', perfil: 'Técnico' } })));
@@ -474,6 +500,7 @@ function rows(name) {
   await p.goto(BASE + '/socorro/?livro=comercial');
   await p.waitForTimeout(600);
   check('depois de "Sair", volta a pedir login', await p.isVisible('#fake-login') && await p.isHidden('#app'));
+  check('"Sair" apaga do celular o usuário e as listas guardadas', await p.evaluate(() => !localStorage.getItem('socorro-usuario') && !localStorage.getItem('socorro-lista-comercial') && !localStorage.getItem('socorro-lista-socorro')));
 
   // ===== Crachá expirado não é reaproveitado =====
   await p.evaluate(() => {

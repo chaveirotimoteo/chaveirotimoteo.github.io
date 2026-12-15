@@ -13,6 +13,12 @@ A raiz do site abre a **Central** (`/app/`), a tela inicial com todos os apps:
 
 Cada app tem um botão de casinha no topo que volta para a Central.
 
+Serviços e Socorros: o celular que já entrou abre **direto na lista**, sem
+tela de login: mostra a última lista guardada no aparelho e confere com a
+planilha por trás. Sem conexão, continua na lista guardada com um aviso. O
+login só volta se a pessoa sair da conta (o que apaga a lista guardada) ou
+for tirada da aba Usuarios.
+
 Visual: tema comum a todos os apps em `shared/futuro.css` (fundo escuro com
 luzes coloridas desfocadas, painéis de vidro, cada função com a sua cor e
 ícone 3D na Central). Fonte **Exo 2** para textos e valores (números largos,

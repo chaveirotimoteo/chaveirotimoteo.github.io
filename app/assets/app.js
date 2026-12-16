@@ -152,6 +152,7 @@
     orcamentos: { el: 'screen-orcamentos', titulo: 'Orçamentos', tagline: 'Enviados deste aparelho' },
     tecnico: { el: 'screen-tecnico', titulo: 'Técnico', tagline: 'Caderno e tabelas' },
     anotar: { el: 'screen-anotar', titulo: 'Anotar', tagline: 'Caderno técnico' },
+    tabelas: { el: 'screen-tabelas', titulo: 'Tabelas', tagline: 'KD, VVDi, KM100 e Tank' },
     recibo: { el: 'screen-recibo', titulo: 'Recibo', tagline: 'Recibo digital' },
   };
   var veioDoInicio = false;
@@ -185,7 +186,7 @@
   // Anotar sempre volta para o Técnico; as outras telas, para o início.
   function voltar() {
     if (veioDoInicio) history.back();
-    else location.hash = rotaAtual === 'anotar' ? 'tecnico' : '';
+    else location.hash = (rotaAtual === 'anotar' || rotaAtual === 'tabelas') ? 'tecnico' : '';
   }
   $('back-btn').addEventListener('click', voltar);
 

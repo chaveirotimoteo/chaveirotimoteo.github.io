@@ -425,6 +425,57 @@ function rows(name) {
   check('fórmula digitada vira texto na planilha', kf.ok && ultK['Máquina'] === '=HYPERLINK("x")' && ultK['Marca'] === '+cmd', JSON.stringify([ultK['Máquina'], ultK['Marca']]));
   await pk.close();
 
+  // ===== Tabelas das máquinas (KD, VVDi, KM100, Tank) =====
+  const pt = await c.newPage();
+  pt.on('pageerror', (e) => errs.push(e.message));
+  await pt.goto(BASE + '/app/#tecnico');
+  await pt.waitForTimeout(500);
+  const origs = await pt.$$eval('a[data-orig]', (as) => as.map((a) => a.dataset.orig + '=' + a.getAttribute('href')));
+  check('Técnico mantém o botão da planilha original das 4 máquinas', origs.length === 4 && origs.some((o) => /^kd=.*1_1Wbm9siL9g04oC5ybOXvgGzFyti68ws/.test(o)) && origs.some((o) => /^vvdi=.*1yrdAXgRGkDWjwgzFInPf14Ic9mdZd1UTU0UlQIdFFaY/.test(o)) &&
+    origs.some((o) => /^km100=.*1pmc3nlsVn4nTWGkv3bNnnBRhP-HTzmaqEEj4zrtDFIg/.test(o)) && origs.some((o) => /^tank=.*1VYZ94MkP_39fgJiikO3o5IpuSB5T_u5sFEo5sJ4XcTQ/.test(o)), origs.join(' '));
+  check('Técnico mantém os desenhos das máquinas', (await pt.$$('.maquina .maq-foto img')).length === 4);
+  const dados = await pt.evaluate(() => { const d = window.TABELAS_DADOS; return { kd: d.kd.length, vvdi: d.vvdi.length, km: d.km100.length, tank: d.tank.length, obs: d.km100obs.length, custo: JSON.stringify(d).search(/custo|valor venda/i) }; });
+  check('dados das tabelas: contagem das planilhas e sem custo/valor de venda', dados.kd === 306 && dados.vvdi === 195 && dados.km === 55 && dados.tank === 31 && dados.obs === 5 && dados.custo < 0, JSON.stringify(dados));
+  await pt.click('a[data-maq="kd"]');
+  await pt.waitForSelector('#screen-tabelas:not([hidden])');
+  check('cartão da máquina abre a busca já filtrada nela', (await pt.getAttribute('#tb-filtros button[data-value="kd"]', 'class')).includes('active') && /Abrir planilha original de KD/.test(await pt.textContent('#tb-orig')));
+  await pt.fill('#tb-busca', 'audi a3');
+  await pt.fill('#tb-ano', '2003');
+  await pt.waitForTimeout(200);
+  const resKd = await pt.textContent('#tb-res');
+  const antesDeOutros = resKd.split('Outros anos')[0];
+  check('KD: A3 2003 mostra os dois arquivos de 2002-2005', /4D0837231A/.test(antesDeOutros) && /4D0837231N/.test(antesDeOutros) && /serve para 2003/.test(antesDeOutros), antesDeOutros.slice(0, 300));
+  check('KD: A3 de outros anos fica em "Outros anos", não some', /Outros anos \(2\)/.test(resKd) && !/4D0837231R/.test(antesDeOutros) && /4D0837231R/.test(resKd) && /TT A3 315/.test(resKd));
+  await pt.click('#tb-filtros button[data-value=""]');
+  await pt.fill('#tb-busca', 'renegade');
+  await pt.fill('#tb-ano', '');
+  await pt.waitForTimeout(200);
+  const resRen = await pt.textContent('#tb-res');
+  check('KM100: aviso do Renegade aparece e não mostra custo nem valor de venda', /Só faz a chave seca/.test(resRen) && !/custo|valor venda/i.test(resRen), resRen.slice(0, 300));
+  await pt.fill('#tb-busca', 'hu100');
+  await pt.waitForTimeout(150);
+  check('Tank: acha pelo código da lâmina', /GM AGILE/.test(await pt.textContent('#tb-res')));
+  await pt.fill('#tb-busca', 'volkswagen golf');
+  await pt.waitForTimeout(150);
+  check('apelido da marca: volkswagen acha a aba VOLKS', /GOLF/.test(await pt.textContent('#tb-res')) && /1J0959753A/.test(await pt.textContent('#tb-res')));
+  await pt.fill('#tb-busca', 'agile');
+  await pt.waitForTimeout(150);
+  check('texto da planilha vem exatamente como está (erro de digitação incluso)', /AGILE \(RASIL 09-11/.test(await pt.textContent('#tb-res')) || /AGILE BRASIL 09-11/.test(await pt.textContent('#tb-res')));
+  await pt.fill('#tb-busca', 'audi a3');
+  await pt.fill('#tb-ano', '2003');
+  await pt.waitForTimeout(150);
+  await pt.click('.tb-fiz >> nth=0');
+  await pt.waitForSelector('#screen-anotar:not([hidden])');
+  const rasc = await pt.evaluate(() => JSON.parse(localStorage.getItem('caderno-rascunho')));
+  check('"Já fizemos este" abre o Anotar com máquina, carro, ano e arquivo', rasc && rasc.maquina === 'KD' && rasc.veiculo.modelo === "A-3 (3B)" && rasc.veiculo.marca === 'Audi' && rasc.veiculo.ano === '2003' && /^4D0837231/.test(rasc.arquivo), JSON.stringify(rasc));
+  await pt.goto(BASE + '/app/#tabelas');
+  await pt.waitForTimeout(300);
+  await pt.fill('#tb-busca', 'cruze');
+  await pt.fill('#tb-ano', '2016');
+  await pt.waitForTimeout(200);
+  await pt.screenshot({ path: OUT + 'tabelas.png', fullPage: false });
+  await pt.close();
+
   // Finalizar o registro antigo (colunas novas acrescentadas depois)
   await p.click('.service-card >> text=Cliente Antigo');
   await p.click('#detail-body button[data-action="finalizar"]');

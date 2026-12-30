@@ -325,3 +325,4 @@ body .tiles .tile:last-child:nth-child(even){grid-column:1 / -1;flex-direction:r
 .tb-zoom{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.92);padding:16px;}
 .tb-zoom img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:10px;}
 .tb-zoom span{color:#c9cad0;font-size:.82rem;}
+.tb-aviso{position:fixed;left:12px;right:12px;bottom:14px;z-index:90;padding:10px 14px;border-radius:12px;background:rgba(20,20,24,.96);border:1px solid rgba(224,182,63,.5);color:#ffe08a;font-size:.84rem;font-weight:600;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.5);}

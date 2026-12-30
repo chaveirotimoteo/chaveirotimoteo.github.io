@@ -479,7 +479,8 @@ function rows(name) {
   await pt.click('#tb-res .tb-foto img');
   check('tocar na foto amplia', await pt.isVisible('.tb-zoom img'));
   await pt.click('.tb-zoom');
-  check('depois de baixar, avisa que as fotos estão guardadas', /guardadas neste aparelho/.test(await pt.textContent('#tb-baixar')), await pt.textContent('#tb-baixar'));
+  await pt.waitForFunction(() => /guardadas neste aparelho/.test(document.querySelector('#tb-baixar').textContent), null, { timeout: 5000 }).catch(() => {});
+  check('as fotos baixam sozinhas, sem clicar em nada, e o app avisa que estão guardadas', /guardadas neste aparelho/.test(await pt.textContent('#tb-baixar')) && (await pt.$$('#tb-baixar button')).length === 0, await pt.textContent('#tb-baixar'));
   await pt.click('#tb-filtros button[data-value=""]');
   await pt.fill('#tb-busca', 'renegade');
   await pt.fill('#tb-ano', '');

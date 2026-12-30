@@ -125,6 +125,9 @@
   var emFila = {};
   var bancoP = null;
 
+  // Pede ao navegador para NÃO apagar as fotos guardadas quando faltar espaço.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* sem suporte */ }
+
   function banco() {
     if (bancoP) return bancoP;
     bancoP = new Promise(function (ok) {
@@ -157,13 +160,14 @@
   }
   var indiceEm = 0;
   function atualizarIndiceFotos() {
-    if (!navigator.onLine || Date.now() - indiceEm < 10 * 60 * 1000) return;
+    if (!navigator.onLine || Date.now() - indiceEm < 10 * 60 * 1000) { if (!estadoBaixa.fase) baixarTudo(); return; }
     indiceEm = Date.now();
     apiFotos({ action: 'fotosIndice' }).then(function (j) {
       if (!j.ok || !j.fotos) return;
       indiceFotos = j.fotos;
       try { localStorage.setItem(KEY_IDX, JSON.stringify(j.fotos)); } catch (e) { /* cheio */ }
       render();
+      baixarTudo();
     }).catch(function () { indiceEm = 0; });
   }
 
@@ -224,29 +228,70 @@
     buscarFotos(nomes).then(function () { nomes.forEach(function (n) { delete emFila[n]; }); });
   }
 
-  // Botão "Baixar todas as fotos": para usar sem internet.
-  var baixandoTudo = false;
-  function renderBaixarFotos() {
-    var box = $('tb-baixar');
-    var todos = []; Object.keys(indiceFotos).forEach(function (k) { if (todos.indexOf(indiceFotos[k]) < 0) todos.push(indiceFotos[k]); });
-    if (!todos.length || (maq && maq !== 'kd' && maq !== 'vvdi')) { box.innerHTML = ''; return; }
+  // Download único de todas as fotos, sozinho: assim que o app sabe quais fotos existem, baixa as que
+  // faltam e guarda no aparelho. Depois disso não baixa mais nada (só fotos novas, se aparecerem).
+  // Só não começa sozinho com "economia de dados" ligada ou em rede de celular: aí aparece o botão.
+  var estadoBaixa = { fase: '', feitas: 0, total: 0 };
+  function redeLimitada() {
+    var cn = navigator.connection;
+    return !!(cn && (cn.saveData || cn.type === 'cellular'));
+  }
+  function nomesDoIndice() {
+    var todos = [];
+    Object.keys(indiceFotos).forEach(function (k) { if (todos.indexOf(indiceFotos[k]) < 0) todos.push(indiceFotos[k]); });
+    return todos;
+  }
+  function baixarTudo(manual) {
+    if (estadoBaixa.fase === 'baixando' || !navigator.onLine) return;
+    var todos = nomesDoIndice();
+    if (!todos.length) return;
     nomesGuardados().then(function (g) {
-      var faltam = todos.filter(function (n) { return g.indexOf(n) < 0; });
-      if (baixandoTudo) return;
-      box.innerHTML = faltam.length
-        ? '<button type="button" class="btn secondary" id="tb-baixar-btn">Baixar as ' + faltam.length + ' fotos para usar sem internet</button><p class="hint">Melhor no Wi-Fi. Cada foto baixada fica guardada neste aparelho.</p>'
-        : '<p class="hint">Todas as ' + todos.length + ' fotos estão guardadas neste aparelho (funcionam sem internet).</p>';
-      var btn = $('tb-baixar-btn');
-      if (btn) btn.onclick = function () {
-        baixandoTudo = true;
-        btn.disabled = true;
-        buscarFotos(faltam, function (feitas, total) { btn.textContent = 'Baixando fotos… ' + feitas + ' de ' + total; }).then(function () {
-          baixandoTudo = false;
-          renderBaixarFotos();
-        });
-      };
+      if (estadoBaixa.fase === 'baixando') return;
+      var faltam = todos.filter(function (n) { return g.indexOf(n) < 0 && !fotosMem[n]; });
+      if (!faltam.length) { estadoBaixa = { fase: 'completo', feitas: todos.length, total: todos.length }; renderBaixarFotos(); return; }
+      if (!manual && redeLimitada()) { estadoBaixa = { fase: 'pausado', feitas: 0, total: faltam.length }; renderBaixarFotos(); return; }
+      estadoBaixa = { fase: 'baixando', feitas: 0, total: faltam.length };
+      renderBaixarFotos();
+      buscarFotos(faltam, function (feitas, total) {
+        estadoBaixa.feitas = feitas; estadoBaixa.total = total; renderBaixarFotos();
+      }).then(function () { return nomesGuardados(); }).then(function (g2) {
+        var sobrou = nomesDoIndice().filter(function (n) { return g2.indexOf(n) < 0; });
+        estadoBaixa = sobrou.length ? { fase: 'erro', feitas: 0, total: sobrou.length } : { fase: 'completo', feitas: todos.length, total: todos.length };
+        renderBaixarFotos();
+      });
     });
   }
+  // Aviso em qualquer tela enquanto baixa pela primeira vez.
+  var avisoTimer = null;
+  function avisoGlobal(txt, some) {
+    var el = document.getElementById('tb-aviso');
+    if (!txt) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'tb-aviso'; el.className = 'tb-aviso'; document.body.appendChild(el); }
+    el.textContent = txt;
+    clearTimeout(avisoTimer);
+    if (some) avisoTimer = setTimeout(function () { avisoGlobal(''); }, 4000);
+  }
+  function renderBaixarFotos() {
+    var box = $('tb-baixar');
+    if (estadoBaixa.fase === 'baixando') avisoGlobal('Baixando as fotos das tabelas, só desta vez: ' + estadoBaixa.feitas + ' de ' + estadoBaixa.total);
+    else if (estadoBaixa.fase === 'completo' && document.getElementById('tb-aviso')) avisoGlobal('Fotos guardadas neste aparelho. Não precisa baixar de novo.', true);
+    else if (estadoBaixa.fase !== 'baixando') avisoGlobal('');
+    if (!box) return;
+    var f = estadoBaixa.fase;
+    if (!f || (maq && maq !== 'kd' && maq !== 'vvdi' && maq !== '')) { box.innerHTML = ''; return; }
+    if (f === 'baixando') {
+      box.innerHTML = '<p class="hint">Baixando as fotos, uma única vez: ' + estadoBaixa.feitas + ' de ' + estadoBaixa.total + '. Depois ficam neste aparelho (funcionam sem internet).</p>';
+    } else if (f === 'completo') {
+      box.innerHTML = '<p class="hint">Todas as ' + estadoBaixa.total + ' fotos estão guardadas neste aparelho (funcionam sem internet).</p>';
+    } else {
+      box.innerHTML = '<button type="button" class="btn secondary" id="tb-baixar-btn">' + (f === 'pausado' ? 'Baixar as ' + estadoBaixa.total + ' fotos agora (rede de celular)' : 'Faltaram ' + estadoBaixa.total + ' fotos: tentar de novo') + '</button>' +
+        '<p class="hint">' + (f === 'pausado' ? 'Não baixei sozinho porque você está em rede de celular ou com economia de dados.' : 'A internet pode ter caído no meio.') + '</p>';
+      $('tb-baixar-btn').onclick = function () { baixarTudo(true); };
+    }
+  }
+  window.addEventListener('online', function () { baixarTudo(); });
+  // Começa em segundo plano pouco depois de abrir o app, sem precisar entrar nesta tela.
+  setTimeout(atualizarIndiceFotos, 3000);
 
   // Toque na foto: amplia.
   document.addEventListener('click', function (e) {

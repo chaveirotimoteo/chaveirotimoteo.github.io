@@ -84,10 +84,20 @@
   function casa(item, tokens) {
     return tokens.every(function (t) { return item.hay.indexOf(t) >= 0 || item.comp.indexOf(compacto(t)) >= 0; });
   }
-  function tokensDe(q) { return normalize(q.trim()).split(/\s+/).filter(Boolean); }
+  // Quem digita "cruze 2019" na caixa de busca quer o ano 2019: o ano sai das
+  // palavras e vira filtro (o campo Ano, se preenchido, manda).
+  var ANO_NO_TEXTO = /(?:^|\s)((?:19|20)\d\d)(?=\s|$)/;
+  function tokensDe(q) {
+    var t = normalize(q.trim());
+    var m = t.match(ANO_NO_TEXTO);
+    if (m) t = t.replace(ANO_NO_TEXTO, ' ');
+    return t.split(/\s+/).filter(Boolean);
+  }
   function anoDigitado() {
     var v = $('tb-ano').value.replace(/\D/g, '');
-    return v.length === 4 ? Number(v) : 0;
+    if (v.length === 4) return Number(v);
+    var m = normalize($('tb-busca').value).match(ANO_NO_TEXTO);
+    return m ? Number(m[1]) : 0;
   }
 
   // ---- Planilha original de cada máquina (link vem do index.html) ----

@@ -461,6 +461,12 @@ function rows(name) {
   await pt.fill('#tb-busca', 'agile');
   await pt.waitForTimeout(150);
   check('texto da planilha vem exatamente como está (erro de digitação incluso)', /AGILE \(RASIL 09-11/.test(await pt.textContent('#tb-res')) || /AGILE BRASIL 09-11/.test(await pt.textContent('#tb-res')));
+  await pt.fill('#tb-ano', '');
+  await pt.fill('#tb-busca', 'audi a3 2003');
+  await pt.waitForTimeout(200);
+  const resTxt = await pt.textContent('#tb-res');
+  const antesTxt = resTxt.split('Outros anos')[0];
+  check('ano digitado junto do carro ("audi a3 2003") vira filtro de ano', /4D0837231A/.test(antesTxt) && /4D0837231N/.test(antesTxt) && /Outros anos \(2\)/.test(resTxt), antesTxt.slice(0, 200));
   await pt.fill('#tb-busca', 'audi a3');
   await pt.fill('#tb-ano', '2003');
   await pt.waitForTimeout(150);

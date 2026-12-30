@@ -326,6 +326,10 @@ function rows(name) {
   const pk = await c.newPage();
   pk.on('pageerror', (e) => errs.push(e.message));
   await pk.goto(BASE + '/app/#tecnico');
+  await pk.waitForTimeout(400);
+  check('Técnico tem ícones: 4 máquinas, Abertura veicular e Caderno', (await pk.$$('.maquinas .maquina')).length === 6 && await pk.isHidden('#k-lista'));
+  await pk.click('a[data-maq="caderno"]');
+  await pk.waitForSelector('#screen-tabelas:not([hidden])');
   await pk.waitForTimeout(600);
   check('caderno vazio convida a anotar', /Nenhuma anotação ainda/.test(await pk.textContent('#k-lista')), await pk.textContent('#k-lista'));
   await pk.click('#k-novo');
@@ -352,7 +356,7 @@ function rows(name) {
   check('resultado é obrigatório', /resultado/.test(await pk.textContent('#k-salvar-status')));
   await pk.click('#k-resultado button[data-value="Deu certo"]');
   await pk.click('#k-salvar');
-  await pk.waitForSelector('#screen-tecnico:not([hidden])');
+  await pk.waitForSelector('#screen-tabelas:not([hidden])');
   await pk.waitForTimeout(1200);
   let cad = rows('Caderno tecnico');
   check('anotação gravada na aba Caderno tecnico', cad.length === 1 && cad[0]['Máquina'] === 'KM100' && cad[0]['Marca'] === 'Audi' && cad[0]['Modelo'] === 'A3' && String(cad[0]['Ano']) === '2015' &&
@@ -364,6 +368,8 @@ function rows(name) {
   await pk.evaluate(() => { location.hash = '#'; });
   await pk.waitForTimeout(200);
   await pk.evaluate(() => { location.hash = '#tecnico'; });
+  await pk.waitForTimeout(200);
+  await pk.click('a[data-maq="caderno"]');
   await pk.waitForTimeout(1000);
   check('lista mostra a anotação e a linha escrita à mão', (await pk.$$('.k-item')).length === 2, String((await pk.$$('.k-item')).length));
   await pk.fill('#k-busca', 'audi a3 id48');
@@ -373,9 +379,9 @@ function rows(name) {
   await pk.fill('#k-busca', 'hilux');
   check('busca sem resultado convida a anotar', /Nada encontrado/.test(await pk.textContent('#k-lista')));
   await pk.fill('#k-busca', '');
-  await pk.click('#k-filtros button[data-value="KD"]');
+  await pk.click('#tb-filtros button[data-value="kd"]');
   check('filtro por máquina', (await pk.$$('.k-item')).length === 1 && /Cruze/.test(await pk.textContent('#k-lista')));
-  await pk.click('#k-filtros button[data-value=""]');
+  await pk.click('#tb-filtros button[data-value=""]');
   await pk.click('.k-item summary >> text=Audi A3');
   check('tocar abre o passo a passo', await pk.isVisible('.k-proc-texto >> text=Leu o PIN direto'));
   await pk.screenshot({ path: OUT + 'caderno.png', fullPage: true });
@@ -398,8 +404,11 @@ function rows(name) {
   const kv = JSON.parse(gas(JSON.stringify({ action: 'caderno', anotacao: { id: 'k-x', maquina: 'KD', veiculo: {} } })));
   check('anotação sem carro é recusada', !kv.ok && /sem o carro/.test(kv.error));
   // Abertura veicular: campos próprios, pelo cartão junto das máquinas.
-  await pk.click('#k-cartao-abertura');
-  check('cartão Abertura filtra o caderno', (await pk.getAttribute('#k-filtros button[data-value="Abertura veicular"]', 'class')).includes('active') && /Nada encontrado|Nenhuma/.test(await pk.textContent('#k-lista')));
+  await pk.evaluate(() => { location.hash = '#tecnico'; });
+  await pk.waitForTimeout(200);
+  await pk.click('a[data-maq="abertura"]');
+  await pk.waitForTimeout(500);
+  check('ícone Abertura abre só o caderno da abertura, sem aba de tabela', (await pk.getAttribute('#tb-filtros button[data-value="abertura"]', 'class')).includes('active') && await pk.isHidden('#tb-abas') && /Anotar abertura/.test(await pk.textContent('#k-novo')) && /Nada encontrado|Nenhuma/.test(await pk.textContent('#k-lista')));
   await pk.click('#k-novo');
   await pk.waitForSelector('#screen-anotar:not([hidden])');
   check('anotar a partir da Abertura já marca a categoria e troca os campos', (await pk.getAttribute('#k-maquina button[data-value="Abertura veicular"]', 'class')).includes('active') && await pk.isVisible('#k-abertura') && await pk.isHidden('#k-feito'));
@@ -413,7 +422,7 @@ function rows(name) {
   await pk.click('#k-resultado button[data-value="Deu certo"]');
   await pk.screenshot({ path: OUT + 'abertura.png', fullPage: true });
   await pk.click('#k-salvar');
-  await pk.waitForSelector('#screen-tecnico:not([hidden])');
+  await pk.waitForSelector('#screen-tabelas:not([hidden])');
   await pk.waitForTimeout(1200);
   const ab = rows('Caderno tecnico').find((x) => x['Modelo'] === 'Gol');
   check('abertura gravada com ferramenta, lâmina, porta e tempo', ab && ab['Máquina'] === 'Abertura veicular' && ab['Ferramenta'] === 'Lishi' && ab['Lâmina / perfil'] === 'HU66' && ab['Por onde abriu'] === 'Porta do motorista' && ab['Tempo (min)'] === 4 && ab['Chip / transponder'] === '', JSON.stringify(ab));
@@ -446,6 +455,15 @@ function rows(name) {
   const antesDeOutros = resKd.split('Outros anos')[0];
   check('KD: A3 2003 mostra os dois arquivos de 2002-2005', /4D0837231A/.test(antesDeOutros) && /4D0837231N/.test(antesDeOutros) && /serve para 2003/.test(antesDeOutros), antesDeOutros.slice(0, 300));
   check('KD: A3 de outros anos fica em "Outros anos", não some', /Outros anos \(2\)/.test(resKd) && !/4D0837231R/.test(antesDeOutros) && /4D0837231R/.test(resKd) && /TT A3 315/.test(resKd));
+  check('ano buscado fica em verde no card', (await pt.$$('.tb-ano.sim')).length >= 2);
+  const plan = await pt.$$eval('.tb-plan', (as) => as.map((a) => a.getAttribute('href')));
+  check('cada linha tem link para a linha original na planilha', plan.length >= 2 && /1_1Wbm9siL9g04oC5ybOXvgGzFyti68ws\/edit#gid=1647985443&range=A3$/.test(plan[0]), plan[0]);
+  await pt.click('#tb-abas button[data-aba="caderno"]');
+  await pt.waitForTimeout(300);
+  check('aba "O que já fizemos" da máquina mostra o caderno dela', await pt.isVisible('#k-lista') && await pt.isHidden('#tb-res') && /Anotar o que fizemos/.test(await pt.textContent('#k-novo')));
+  await pt.click('#tb-abas button[data-aba="tabela"]');
+  await pt.waitForTimeout(200);
+  check('aba Tabela volta com a busca', await pt.isVisible('#tb-res'));
   await pt.click('#tb-filtros button[data-value=""]');
   await pt.fill('#tb-busca', 'renegade');
   await pt.fill('#tb-ano', '');

@@ -21,7 +21,14 @@
     { id: 'vvdi', nome: 'VVDi', caderno: 'VVDi' },
     { id: 'km100', nome: 'KM100', caderno: 'KM100' },
     { id: 'tank', nome: 'Tank 2M2', caderno: 'Tank 2M2' },
+    { id: 'abertura', nome: 'Abertura', caderno: 'Abertura veicular', semTabela: true },
   ];
+  // Planilhas originais (para o link "ver na planilha" de cada linha).
+  var PLANILHA = {
+    kd: '1_1Wbm9siL9g04oC5ybOXvgGzFyti68ws', vvdi: '1yrdAXgRGkDWjwgzFInPf14Ic9mdZd1UTU0UlQIdFFaY',
+    km100: '1pmc3nlsVn4nTWGkv3bNnnBRhP-HTzmaqEEj4zrtDFIg', tank: '1VYZ94MkP_39fgJiikO3o5IpuSB5T_u5sFEo5sJ4XcTQ',
+  };
+  var TABELA_MAQ = MAQ.filter(function (m) { return !m.semTabela; });
   // Nomes que o pessoal digita e que não estão escritos nas abas.
   var APELIDOS = {
     'VOLKS': 'volkswagen vw', 'VOLKSWAGEM': 'volkswagen vw', 'GM': 'chevrolet gm', 'GM CHEVROLET': 'chevrolet gm',
@@ -35,6 +42,7 @@
   var mont = '';         // montadora escolhida (só com uma máquina)
   var pendenteMaq = '';
   var mostrarTudo = false;
+  var aba = 'tabela';     // 'tabela' | 'caderno'
 
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -117,13 +125,18 @@
     return '<span class="tb-sel neutro">sem ano na planilha</span>';
   }
 
+  function linkLinha(m, aba, lin) {
+    var gid = D.abas && D.abas[m] && D.abas[m][aba];
+    if (!PLANILHA[m] || gid == null || !lin) return '';
+    return 'https://docs.google.com/spreadsheets/d/' + PLANILHA[m] + '/edit#gid=' + gid + '&range=A' + lin;
+  }
   var registros = [];   // para o botão "Já fizemos este"
   function cartao(it, ano) {
     var r = it.r, est = estadoAno(r, ano), idx = registros.push(it) - 1;
     var corpo, titulo, sub = '';
     if (it.m === 'kd' || it.m === 'vvdi') {
       titulo = r.carro || r.arq || '(sem nome)';
-      sub = (r.ano ? '<span class="tb-ano">' + escapeHtml(r.ano) + '</span>' : '') + seloAno(est, ano);
+      sub = (r.ano ? '<span class="tb-ano' + (est === 'sim' ? ' sim' : '') + '">' + escapeHtml(r.ano) + '</span>' : '') + seloAno(est, ano);
       corpo = (r.carro && r.arq ? '<div class="tb-arq"><span>Arquivo</span><b>' + escapeHtml(r.arq) + '</b>' +
           (r.arqTxt ? ' <em>' + escapeHtml(r.arqTxt) + '</em>' : '') + '</div>' :
         (r.arqTxt ? '<div class="tb-arq"><span>Arquivo</span><b>' + escapeHtml(r.arqTxt) + '</b></div>' : '')) +
@@ -131,7 +144,7 @@
         (r.foto ? '<div class="tb-foto">A planilha original tem a foto deste arquivo.</div>' : '');
     } else if (it.m === 'km100') {
       titulo = r.modelo || '(sem nome)';
-      sub = (r.ano ? '<span class="tb-ano">' + escapeHtml(r.ano) + '</span>' : '') + seloAno(est, ano);
+      sub = (r.ano ? '<span class="tb-ano' + (est === 'sim' ? ' sim' : '') + '">' + escapeHtml(r.ano) + '</span>' : '') + seloAno(est, ano);
       corpo = '<div class="tb-tags">' + chip('Sistema', r.sistema) + chip('Chip', r.chip) + chip('Máquina', r.maquina) + '</div>' +
         '<div class="tb-km">' +
         [['Chaves perdidas', r.perdidas], ['Cópia de chave', r.copia], ['Leitura de senha', r.leitura], ['Telecomando', r.telecomando]].map(function (p) {
@@ -149,7 +162,8 @@
       '<div class="tb-l1"><span class="tb-carro">' + escapeHtml(titulo) + '</span>' +
       (it.m === 'tank' ? '' : '<span class="tb-mont">' + escapeHtml(r.mont) + '</span>') + '</div>' +
       (sub ? '<div class="tb-sub">' + sub + '</div>' : '') + corpo +
-      '<button type="button" class="tb-fiz" data-i="' + idx + '">Já fizemos este (anotar)</button>' +
+      '<div class="tb-acoes"><button type="button" class="tb-fiz" data-i="' + idx + '">Já fizemos este (anotar)</button>' +
+      (linkLinha(it.m, r.aba || r.mont, r.l) ? '<a class="tb-plan" target="_blank" rel="noopener" href="' + escapeHtml(linkLinha(it.m, r.aba || r.mont, r.l)) + '">Ver na planilha ↗</a>' : '') + '</div>' +
       '</div>';
   }
 
@@ -158,7 +172,7 @@
     return '<div class="tb-obs' + (est === 'nao' ? ' fora' : '') + '">' +
       '<div class="tb-l1"><span class="tb-carro">' + escapeHtml([o.mont, o.modelo].filter(Boolean).join(' ')) + '</span>' +
       '<span class="tb-mont">Atenção</span></div>' +
-      '<div class="tb-sub">' + (o.ano ? '<span class="tb-ano">' + escapeHtml(o.ano) + '</span>' : '') + seloAno(est, ano) + '</div>' +
+      '<div class="tb-sub">' + (o.ano ? '<span class="tb-ano' + (est === 'sim' ? ' sim' : '') + '">' + escapeHtml(o.ano) + '</span>' : '') + seloAno(est, ano) + '</div>' +
       '<div class="tb-obs-txt">' + escapeHtml(o.obs) + '</div>' +
       '<div class="tb-tags">' + chip('Chave', o.tipo) + chip('Atualizado', o.data) + '</div></div>';
   }
@@ -194,12 +208,16 @@
   function renderMonts() {
     var box = $('tb-monts');
     if (!maq || maq === 'tank') { box.hidden = true; box.innerHTML = ''; return; }
-    var vistos = [];
-    INDICE.forEach(function (it) { if (it.m === maq && vistos.indexOf(it.r.mont) < 0) vistos.push(it.r.mont); });
+    var vistos = [], conta = {};
+    INDICE.forEach(function (it) {
+      if (it.m !== maq) return;
+      if (vistos.indexOf(it.r.mont) < 0) vistos.push(it.r.mont);
+      conta[it.r.mont] = (conta[it.r.mont] || 0) + 1;
+    });
     box.hidden = false;
     box.innerHTML = '<button type="button" data-value="" class="' + (mont === '' ? 'active' : '') + '">Todas as marcas</button>' +
       vistos.map(function (n) {
-        return '<button type="button" data-value="' + escapeHtml(n) + '" class="' + (mont === n ? 'active' : '') + '">' + escapeHtml(n) + '</button>';
+        return '<button type="button" data-value="' + escapeHtml(n) + '" class="' + (mont === n ? 'active' : '') + '">' + escapeHtml(n) + ' <small>' + conta[n] + '</small></button>';
       }).join('');
   }
   function renderOriginal() {
@@ -209,9 +227,28 @@
     box.innerHTML = '<a class="btn secondary tb-orig-btn" href="' + escapeHtml(linkOriginal(m.id)) + '" target="_blank" rel="noopener">Abrir planilha original de ' + escapeHtml(m.nome) + '</a>';
   }
 
+  function renderAbas() {
+    var m = MAQ.filter(function (x) { return x.id === maq; })[0];
+    if (m && m.semTabela) aba = 'caderno';
+    $('tb-abas').hidden = !!(m && m.semTabela);
+    $('tb-abas').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.aba === aba); });
+    $('tb-painel-tabela').hidden = aba !== 'tabela';
+    $('tb-painel-caderno').hidden = aba !== 'caderno';
+    var titulo = m ? (m.semTabela ? 'Abertura veicular' : m.nome) : (aba === 'caderno' ? 'Caderno técnico' : 'Buscar nas tabelas');
+    $('screen-title').textContent = titulo;
+    $('tagline').textContent = aba === 'caderno' ? 'O que a equipe já fez' : 'Tabelas das máquinas';
+    $('k-novo').textContent = m && m.semTabela ? '+ Anotar abertura' : '+ Anotar o que fizemos';
+  }
+
   function render() {
     if (C.rota() !== 'tabelas') return;
-    renderFiltros(); renderMonts(); renderOriginal();
+    renderFiltros(); renderAbas();
+    if (aba === 'caderno') {
+      var mc = MAQ.filter(function (x) { return x.id === maq; })[0];
+      if (window.Caderno) window.Caderno.mostrar(mc ? mc.caderno : '');
+      return;
+    }
+    renderMonts(); renderOriginal();
     var tokens = tokensDe($('tb-busca').value);
     var ano = anoDigitado();
     registros = [];
@@ -222,7 +259,7 @@
         'Ou escolha uma máquina acima para ver a tabela dela.</div>';
       return;
     }
-    var grupos = MAQ.filter(function (m) { return !maq || m.id === maq; });
+    var grupos = TABELA_MAQ.filter(function (m) { return !maq || m.id === maq; });
     var html = '', total = 0;
     grupos.forEach(function (m) {
       var itens = INDICE.filter(function (it) {
@@ -300,7 +337,15 @@
   $('tb-filtros').addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
+    var antes = MAQ.filter(function (x) { return x.id === maq; })[0];
     maq = b.dataset.value; mont = ''; mostrarTudo = false;
+    if (antes && antes.semTabela && maq !== 'abertura') aba = 'tabela';   // saiu da Abertura: volta para a tabela
+    render();
+  });
+  $('tb-abas').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    aba = b.dataset.aba;
     render();
   });
   $('tb-monts').addEventListener('click', function (e) {
@@ -323,7 +368,12 @@
 
   window.addEventListener('central:tela', function (e) {
     if (e.detail !== 'tabelas') return;
-    if (pendenteMaq !== '') { maq = pendenteMaq === 'todas' ? '' : pendenteMaq; mont = ''; pendenteMaq = ''; mostrarTudo = false; }
+    if (pendenteMaq !== '') {
+      // Ícones do Técnico: máquina (abre a tabela dela), Abertura veicular e Caderno (abrem o caderno).
+      maq = pendenteMaq === 'todas' || pendenteMaq === 'caderno' ? '' : pendenteMaq;
+      aba = pendenteMaq === 'caderno' || pendenteMaq === 'abertura' ? 'caderno' : 'tabela';
+      mont = ''; pendenteMaq = ''; mostrarTudo = false;
+    }
     render();
   });
   if (C.rota() === 'tabelas') render();

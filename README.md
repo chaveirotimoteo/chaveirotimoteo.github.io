@@ -91,6 +91,25 @@ chip, arquivo e chave por ferramenta (Lishi, cunha/bolsa de ar, haste,
 gazua, decodificador), lâmina/perfil (ex.: HU66), por onde abriu e tempo em
 minutos.
 
+## Busca nas tabelas das máquinas
+
+Na tela **Técnico**, o botão "Buscar carro nas tabelas" (ou tocar numa das
+máquinas) abre uma busca única em KD, VVDi, KM100 e Tank 2M2, mais o caderno
+("Já fizemos"). Digite o carro e, se quiser, o ano: as linhas que valem para
+o ano aparecem marcadas ("serve para 2016"); as de outros anos ficam em
+"Outros anos", sem sumir. Cada linha mostra o arquivo, transponder, chip de
+clonagem, frequência e remoto exatamente como estão na planilha. KM100 mostra
+as observações de aviso (ex.: Renegade só faz chave seca) no alto, e não traz
+mais as colunas de custo e valor de venda. O botão "Já fizemos este" abre o
+Anotar já preenchido. Cada máquina mantém o botão da **planilha original**
+(que mostra as fotos dos arquivos).
+
+Os dados são uma cópia das planilhas feita em 16/12/2026
+(`app/assets/tabelas-dados.js`, funciona sem internet). Foram conferidas
+2.792 células contra as originais. Para voltar ao visual anterior à busca:
+commit `97c5011`. Próxima etapa prevista: uma aba "Tabelas" na planilha, para
+a equipe editar e o app ler de lá.
+
 ## Recibo digital
 
 Ícone **Recibo digital** na tela inicial, parecido com o orçamento, para um

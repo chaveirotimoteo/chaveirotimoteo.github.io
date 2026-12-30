@@ -7,14 +7,16 @@
 // A tabela de valores (../tabelachaveirotimoteo/data.json) também é guardada
 // aqui, para a busca de itens no orçamento funcionar offline.
 
-const CACHE = 'central-v31';
+const CACHE = 'central-v32';
 const ASSETS = [
   './',
   './index.html',
   './assets/style.css',
-  './assets/central.css?v=24',
-  './assets/app.js?v=8',
+  './assets/central.css?v=25',
+  './assets/app.js?v=9',
   './assets/caderno.js?v=1',
+  './assets/tabelas-dados.js?v=1',
+  './assets/tabelas.js?v=1',
   './img/tecnico/kd.webp?v=1',
   './img/tecnico/vvdi.webp?v=1',
   './img/tecnico/km100.webp?v=1',

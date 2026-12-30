@@ -24,7 +24,7 @@
 // Sobe a cada mudança neste arquivo. Serve só para você conferir, pela
 // resposta de diagnóstico (ver função diag()), se a implantação está
 // rodando esta versão ou uma versão antiga esquecida.
-var CODE_VERSION = '2026-12-14-1';
+var CODE_VERSION = '2026-12-30-1';
 
 // Por padrão a lista traz TODOS os pendentes e devedores (trabalho em
 // aberto nunca some de vista) mas só os finalizados recentes. O histórico
@@ -188,6 +188,10 @@ function doGet(e) {
   // permissões estão liberadas e qual versão do código está implantada.
   if (e && e.parameter && e.parameter.diag === '1') {
     return diag();
+  }
+  // Teste pequeno das fotos das tabelas: abrir a URL do app com "?fotos=teste".
+  if (e && e.parameter && e.parameter.fotos === 'teste') {
+    return ContentService.createTextOutput(fotosTeste()).setMimeType(ContentService.MimeType.TEXT);
   }
   return handleRequest(e);
 }
@@ -362,6 +366,13 @@ function handleRequest(e) {
     if (body.action === 'cadernoLista') {
       return jsonOut({ ok: true, itens: listarCaderno() });
     }
+    // Fotos das tabelas das máquinas (copiadas para o Drive por exportarFotos).
+    if (body.action === 'fotosIndice') {
+      return jsonOut({ ok: true, fotos: fotosIndiceApp() });
+    }
+    if (body.action === 'fotosLote') {
+      return jsonOut({ ok: true, fotos: fotosLoteApp(body.nomes) });
+    }
 
     // Todo pedido exige um crachá válido e um usuário ativo na lista.
     // Sessão salva no celular (dura) ou, no primeiro acesso, o crachá do Google.
@@ -423,6 +434,178 @@ function handleRequest(e) {
     if (err && err.authFailed) out.authFailed = true;
   }
   return jsonOut(out);
+}
+
+// ===================== Fotos das tabelas das máquinas (KD e VVDi) =====================
+//
+// As planilhas KD e VVDi têm fotos dentro das células (foto do arquivo e foto
+// do carro). O endereço dessas imagens muda a cada acesso, então o app não
+// consegue usá-las direto. A solução: UMA VEZ, a função exportarFotos() (rodar
+// pelo editor) copia cada foto para uma pasta do Drive; o app pede as fotos
+// por aqui (ações fotosIndice e fotosLote) e guarda no aparelho.
+// Fotos iguais em várias linhas são guardadas uma vez só (nome = hash).
+
+var TABELAS_PLANILHAS = {
+  kd: '1_1Wbm9siL9g04oC5ybOXvgGzFyti68ws',
+  vvdi: '1yrdAXgRGkDWjwgzFInPf14Ic9mdZd1UTU0UlQIdFFaY',
+};
+var FOTOS_TABELAS_FOLDER = 'Fotos tabelas Chaveiro';
+var FOTOS_INDICE = 'indice.json';
+var FOTOS_TEMPO_MAX_MS = 4.5 * 60 * 1000;
+
+function ehImagemCelula(v) {
+  return !!v && typeof v === 'object' && typeof v.getContentUrl === 'function';
+}
+
+// Baixa a imagem de uma célula. Tenta em tamanho de celular (=w700) e, se
+// não der, no original; com e sem a identificação do usuário.
+function baixarImagemCelula(img) {
+  var base = img.getContentUrl();
+  var urls = [base + '=w700', base];
+  var cabecalhos = [{}, { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }];
+  for (var u = 0; u < urls.length; u++) {
+    for (var h = 0; h < cabecalhos.length; h++) {
+      try {
+        var res = UrlFetchApp.fetch(urls[u], { muteHttpExceptions: true, headers: cabecalhos[h] });
+        var tipo = String((res.getHeaders() || {})['Content-Type'] || res.getBlob().getContentType() || '');
+        if (res.getResponseCode() === 200 && tipo.indexOf('image/') === 0) return res.getBlob();
+      } catch (err) { /* tenta a próxima forma */ }
+    }
+  }
+  return null;
+}
+
+function hashBytes(bytes) {
+  var dig = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes);
+  return dig.map(function (b) { return ('0' + ((b < 0 ? b + 256 : b)).toString(16)).slice(-2); }).join('');
+}
+
+function extensaoImagem(tipo) {
+  tipo = String(tipo || '');
+  return tipo.indexOf('png') >= 0 ? 'png' : tipo.indexOf('webp') >= 0 ? 'webp' : tipo.indexOf('gif') >= 0 ? 'gif' : 'jpg';
+}
+
+function abrirTabelaMaquina(maq) {
+  return SpreadsheetApp.openById(TABELAS_PLANILHAS[maq]);
+}
+
+// Teste pequeno: lê UMA foto (KD, aba AUDI, célula D3) e diz o que deu.
+// Rode pelo editor ("fotosTeste") ou abra a URL do app com ?fotos=teste.
+function fotosTeste() {
+  var linhas = [];
+  try {
+    var ss = abrirTabelaMaquina('kd');
+    linhas.push('[OK] Abriu a planilha KD: "' + ss.getName() + '".');
+    var aba = ss.getSheetByName('AUDI');
+    if (!aba) { linhas.push('[FALHA] Não achei a aba AUDI.'); return linhas.join('\n'); }
+    var v = aba.getRange('D3').getValue();
+    linhas.push('Tipo do valor de D3: ' + typeof v + (v && v.constructor ? ' (' + (v.constructor.name || '?') + ')' : ''));
+    if (!ehImagemCelula(v)) {
+      linhas.push('[FALHA] D3 não veio como imagem de célula. Valor: ' + String(v).slice(0, 80));
+      linhas.push('        -> Me avise: o caminho das fotos precisa mudar.');
+      return linhas.join('\n');
+    }
+    var url = v.getContentUrl();
+    linhas.push('[OK] A célula D3 é uma imagem (endereço temporário obtido).');
+    var blob = baixarImagemCelula(v);
+    if (!blob) {
+      linhas.push('[FALHA] Não consegui baixar a imagem (nenhuma das formas funcionou).');
+    } else {
+      linhas.push('[OK] Baixou a imagem: ' + blob.getContentType() + ', ' + Math.round(blob.getBytes().length / 1024) + ' KB.');
+    }
+    linhas.push('A pasta de destino será: "' + FOTOS_TABELAS_FOLDER + '" no seu Drive.');
+  } catch (err) {
+    linhas.push('[FALHA] ' + err.message);
+    linhas.push('        -> Se falar de permissão: rode autorizarAgora() no editor e autorize de novo.');
+  }
+  var texto = linhas.join('\n');
+  Logger.log(texto);
+  return texto;
+}
+
+function lerIndiceFotos(pasta) {
+  var it = pasta.getFilesByName(FOTOS_INDICE);
+  if (!it.hasNext()) return { fotos: {}, feitas: [], falhas: {} };
+  try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (err) { return { fotos: {}, feitas: [], falhas: {} }; }
+}
+function gravarIndiceFotos(pasta, indice) {
+  var it = pasta.getFilesByName(FOTOS_INDICE);
+  var texto = JSON.stringify(indice);
+  if (it.hasNext()) it.next().setContent(texto);
+  else pasta.createFile(FOTOS_INDICE, texto, 'application/json');
+}
+
+/**
+ * Copia as fotos das tabelas KD e VVDi para o Drive. Rode pelo editor
+ * (menu Executar). Pode demorar: se parar por tempo, é só rodar de novo,
+ * que continua de onde parou. No fim mostra quantas fotos foram copiadas.
+ */
+function exportarFotos() {
+  var inicio = Date.now();
+  var pasta = getOrCreateFolder(FOTOS_TABELAS_FOLDER);
+  var indice = lerIndiceFotos(pasta);
+  var feitas = {};
+  (indice.feitas || []).forEach(function (k) { feitas[k] = true; });
+  var parou = false;
+
+  Object.keys(TABELAS_PLANILHAS).forEach(function (maq) {
+    if (parou) return;
+    var ss = abrirTabelaMaquina(maq);
+    ss.getSheets().forEach(function (sheet) {
+      if (parou) return;
+      var aba = sheet.getName().replace(/^\s+|\s+$/g, '');
+      var chaveAba = maq + '|' + aba;
+      if (aba === 'MONTADORAS' || feitas[chaveAba]) return;
+      var valores = sheet.getDataRange().getValues();
+      for (var r = 0; r < valores.length; r++) {
+        for (var c = 0; c < valores[r].length; c++) {
+          var v = valores[r][c];
+          if (!ehImagemCelula(v)) continue;
+          if (Date.now() - inicio > FOTOS_TEMPO_MAX_MS) { parou = true; return; }
+          var chave = chaveAba + '|' + (r + 1) + letraCol(c);
+          if (indice.fotos[chave]) continue;
+          var blob = baixarImagemCelula(v);
+          if (!blob) { indice.falhas[chave] = 'não baixou'; continue; }
+          var bytes = blob.getBytes();
+          var nome = hashBytes(bytes) + '.' + extensaoImagem(blob.getContentType());
+          if (!pasta.getFilesByName(nome).hasNext()) pasta.createFile(blob.setName(nome));
+          indice.fotos[chave] = nome;
+          delete indice.falhas[chave];
+        }
+      }
+      indice.feitas = (indice.feitas || []).concat([chaveAba]);
+      feitas[chaveAba] = true;
+      gravarIndiceFotos(pasta, indice);
+    });
+  });
+  gravarIndiceFotos(pasta, indice);
+  var resumo = (parou ? 'PAROU POR TEMPO — rode exportarFotos() de novo. ' : 'TERMINOU. ') +
+    'Fotos ligadas a linhas: ' + Object.keys(indice.fotos).length +
+    ' · imagens diferentes guardadas: ' + Object.keys(Object.keys(indice.fotos).reduce(function (a, k) { a[indice.fotos[k]] = 1; return a; }, {})).length +
+    ' · falhas: ' + Object.keys(indice.falhas).length + '.';
+  Logger.log(resumo);
+  return resumo;
+}
+
+// Índice usado pelo app: "kd|AUDI|3D" -> "nome-do-arquivo.jpg".
+function fotosIndiceApp() {
+  var pasta = getOrCreateFolder(FOTOS_TABELAS_FOLDER);
+  return lerIndiceFotos(pasta).fotos || {};
+}
+
+// Devolve algumas fotos (até 8 por pedido) em base64, pelo nome do arquivo.
+function fotosLoteApp(nomes) {
+  var pasta = getOrCreateFolder(FOTOS_TABELAS_FOLDER);
+  var out = {};
+  (nomes || []).slice(0, 8).forEach(function (nome) {
+    nome = String(nome || '');
+    if (!/^[0-9a-f]{32}\.(jpg|png|webp|gif)$/.test(nome)) return;
+    var it = pasta.getFilesByName(nome);
+    if (!it.hasNext()) return;
+    var blob = it.next().getBlob();
+    out[nome] = 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  });
+  return out;
 }
 
 function jsonOut(obj) {
@@ -1227,6 +1410,7 @@ function autorizarAgora() {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=teste', { muteHttpExceptions: true });
   DriveApp.getRootFolder();
   SpreadsheetApp.getActiveSpreadsheet();
+  SpreadsheetApp.openById(TABELAS_PLANILHAS.kd);
   Logger.log('Se você está vendo esta linha sem ter passado por uma tela de autorização antes, as permissões já estavam concedidas.');
 }
 

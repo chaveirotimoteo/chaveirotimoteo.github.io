@@ -302,3 +302,24 @@ As quatro do meio são da categoria **Abertura veicular** (Máquina =
 Depois de colar o Code.gs: **Implantar › Gerenciar implantações › editar ›
 Versão: Nova versão › Implantar**. Confira em `URL_DO_APP?diag=1` que aparece
 `Versão implantada: 2026-12-14-1`.
+
+## Atualização 2026-12-30-1: fotos das tabelas das máquinas
+
+As planilhas KD e VVDi têm fotos do arquivo e do carro dentro das células. O endereço dessas fotos muda a cada
+acesso, então o app não consegue usá-las direto. Este código copia as fotos para uma pasta do seu Drive
+("Fotos tabelas Chaveiro") e o app pede as fotos por aqui.
+
+Passo a passo (uma vez só):
+
+1. Cole o `Code.gs` novo no Apps Script, como das outras vezes.
+2. No editor, escolha a função **autorizarAgora** e clique em Executar. Vai pedir uma permissão nova (abrir outras
+   planilhas). Autorize. (Sem isso o teste dá erro de permissão.)
+3. **Implantar > Gerenciar implantações > editar > Nova versão > Implantar.**
+4. Abra o endereço do app com `?fotos=teste` no final. Ele mostra, em texto, se conseguiu abrir a planilha KD,
+   ler a foto da célula D3 da aba AUDI e baixá-la. **Me mande esse texto.**
+5. Se o teste deu certo: no editor, escolha **exportarFotos** e Executar. Se aparecer "PAROU POR TEMPO", rode de
+   novo (continua de onde parou). Termina com "TERMINOU" e a contagem de fotos.
+6. Pronto. No app, as fotos aparecem nos cards. O botão "Baixar as N fotos para usar sem internet" guarda todas no
+   celular (melhor no Wi-Fi).
+
+Se a planilha KD ou VVDi mudar de lugar, ou entrarem fotos novas, rode `exportarFotos` de novo: só copia o que falta.

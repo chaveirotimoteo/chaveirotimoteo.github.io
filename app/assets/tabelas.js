@@ -114,6 +114,197 @@
     return a ? a.getAttribute('href') : '';
   }
 
+
+  // ---- Fotos do arquivo e do carro (KD e VVDi) ----
+  // As fotos moram numa pasta do Drive (copiadas pelo Apps Script) e chegam por aqui
+  // pelo Apps Script. Cada foto baixada fica guardada no aparelho (IndexedDB): quem
+  // já viu, ou baixou todas pelo botão, vê também sem internet.
+  var KEY_IDX = 'tabelas-fotos-indice';
+  var indiceFotos = loadJson(KEY_IDX, {});     // "kd|AUDI|3D" -> "hash.jpg"
+  var fotosMem = {};                           // arquivo -> data URL
+  var emFila = {};
+  var bancoP = null;
+
+  // Pede ao navegador para NÃO apagar as fotos guardadas quando faltar espaço.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* sem suporte */ }
+
+  function banco() {
+    if (bancoP) return bancoP;
+    bancoP = new Promise(function (ok) {
+      if (!window.indexedDB) return ok(null);
+      var rq = indexedDB.open('central-fotos-tabelas', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('fotos'); };
+      rq.onsuccess = function () { ok(rq.result); };
+      rq.onerror = function () { ok(null); };
+    });
+    return bancoP;
+  }
+  function idbOp(modo, fn) {
+    return banco().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (ok) {
+        var rq;
+        try { rq = fn(db.transaction('fotos', modo).objectStore('fotos')); } catch (e) { return ok(null); }
+        rq.onsuccess = function () { ok(rq.result); };
+        rq.onerror = function () { ok(null); };
+      });
+    });
+  }
+  function fotoGuardada(nome) { return idbOp('readonly', function (st) { return st.get(nome); }); }
+  function guardarFoto(nome, url) { return idbOp('readwrite', function (st) { return st.put(url, nome); }); }
+  function nomesGuardados() { return idbOp('readonly', function (st) { return st.getAllKeys(); }).then(function (l) { return l || []; }); }
+
+  function apiFotos(corpo) {
+    return fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) })
+      .then(function (r) { return r.json(); });
+  }
+  var indiceEm = 0;
+  function atualizarIndiceFotos() {
+    if (!navigator.onLine || Date.now() - indiceEm < 10 * 60 * 1000) { if (!estadoBaixa.fase) baixarTudo(); return; }
+    indiceEm = Date.now();
+    apiFotos({ action: 'fotosIndice' }).then(function (j) {
+      if (!j.ok || !j.fotos) return;
+      indiceFotos = j.fotos;
+      try { localStorage.setItem(KEY_IDX, JSON.stringify(j.fotos)); } catch (e) { /* cheio */ }
+      render();
+      baixarTudo();
+    }).catch(function () { indiceEm = 0; });
+  }
+
+  function chaveFoto(it, ref) { return it.m + '|' + (it.r.mont || '') + '|' + String(ref || '').split(',')[0]; }
+  function fotoHtml(it, ref, rotulo) {
+    var nome = ref ? indiceFotos[chaveFoto(it, ref)] : '';
+    if (!nome) return '';
+    var url = fotosMem[nome];
+    return '<button type="button" class="tb-foto' + (url ? ' pronta' : '') + '" data-nome="' + nome + '" aria-label="Ampliar foto: ' + rotulo + '">' +
+      (url ? '<img src="' + url + '" alt="' + rotulo + '">' : '<i>carregando…</i>') + '<span>' + rotulo + '</span></button>';
+  }
+  function fotosDoCartao(it) {
+    var h = fotoHtml(it, it.r.fa, 'Arquivo') + fotoHtml(it, it.r.fc, 'Carro');
+    if (h) return '<div class="tb-fotos">' + h + '</div>';
+    return it.r.fa || it.r.fc ? '<div class="tb-semfoto">Tem foto na planilha original (toque em "Ver na planilha").</div>' : '';
+  }
+
+  // Busca as fotos que faltam (de 6 em 6) e vai preenchendo os cartões.
+  function buscarFotos(nomes, aoProgredir) {
+    var faltam = nomes.filter(function (n) { return !fotosMem[n]; });
+    var lotes = [];
+    for (var i = 0; i < faltam.length; i += 6) lotes.push(faltam.slice(i, i + 6));
+    var feitas = 0;
+    return lotes.reduce(function (p, lote) {
+      return p.then(function () {
+        return Promise.all(lote.map(function (n) { return fotoGuardada(n); })).then(function (guardadas) {
+          var buscar = [];
+          lote.forEach(function (n, k) { if (guardadas[k]) fotosMem[n] = guardadas[k]; else buscar.push(n); });
+          if (!buscar.length || !navigator.onLine) return null;
+          return apiFotos({ action: 'fotosLote', nomes: buscar }).then(function (j) {
+            if (!j.ok) return;
+            Object.keys(j.fotos || {}).forEach(function (n) { fotosMem[n] = j.fotos[n]; guardarFoto(n, j.fotos[n]); });
+          });
+        }).catch(function () { /* sem sinal: tenta de novo na próxima vez */ }).then(function () {
+          feitas += lote.length;
+          if (aoProgredir) aoProgredir(feitas, faltam.length);
+          preencherFotos();
+        });
+      });
+    }, Promise.resolve());
+  }
+  function preencherFotos() {
+    document.querySelectorAll('#tb-res .tb-foto:not(.pronta)').forEach(function (b) {
+      var url = fotosMem[b.dataset.nome];
+      if (!url) return;
+      b.classList.add('pronta');
+      b.innerHTML = '<img src="' + url + '" alt="">' + b.innerHTML.replace(/<i>.*?<\/i>/, '');
+    });
+  }
+  function hidratarFotos() {
+    var nomes = [];
+    document.querySelectorAll('#tb-res .tb-foto:not(.pronta)').forEach(function (b) {
+      if (nomes.indexOf(b.dataset.nome) < 0) nomes.push(b.dataset.nome);
+    });
+    if (!nomes.length) return;
+    nomes = nomes.filter(function (n) { return !emFila[n]; });
+    nomes.forEach(function (n) { emFila[n] = true; });
+    buscarFotos(nomes).then(function () { nomes.forEach(function (n) { delete emFila[n]; }); });
+  }
+
+  // Download único de todas as fotos, sozinho: assim que o app sabe quais fotos existem, baixa as que
+  // faltam e guarda no aparelho. Depois disso não baixa mais nada (só fotos novas, se aparecerem).
+  // Só não começa sozinho com "economia de dados" ligada ou em rede de celular: aí aparece o botão.
+  var estadoBaixa = { fase: '', feitas: 0, total: 0 };
+  function redeLimitada() {
+    var cn = navigator.connection;
+    return !!(cn && (cn.saveData || cn.type === 'cellular'));
+  }
+  function nomesDoIndice() {
+    var todos = [];
+    Object.keys(indiceFotos).forEach(function (k) { if (todos.indexOf(indiceFotos[k]) < 0) todos.push(indiceFotos[k]); });
+    return todos;
+  }
+  function baixarTudo(manual) {
+    if (estadoBaixa.fase === 'baixando' || !navigator.onLine) return;
+    var todos = nomesDoIndice();
+    if (!todos.length) return;
+    nomesGuardados().then(function (g) {
+      if (estadoBaixa.fase === 'baixando') return;
+      var faltam = todos.filter(function (n) { return g.indexOf(n) < 0 && !fotosMem[n]; });
+      if (!faltam.length) { estadoBaixa = { fase: 'completo', feitas: todos.length, total: todos.length }; renderBaixarFotos(); return; }
+      if (!manual && redeLimitada()) { estadoBaixa = { fase: 'pausado', feitas: 0, total: faltam.length }; renderBaixarFotos(); return; }
+      estadoBaixa = { fase: 'baixando', feitas: 0, total: faltam.length };
+      renderBaixarFotos();
+      buscarFotos(faltam, function (feitas, total) {
+        estadoBaixa.feitas = feitas; estadoBaixa.total = total; renderBaixarFotos();
+      }).then(function () { return nomesGuardados(); }).then(function (g2) {
+        var sobrou = nomesDoIndice().filter(function (n) { return g2.indexOf(n) < 0; });
+        estadoBaixa = sobrou.length ? { fase: 'erro', feitas: 0, total: sobrou.length } : { fase: 'completo', feitas: todos.length, total: todos.length };
+        renderBaixarFotos();
+      });
+    });
+  }
+  // Aviso em qualquer tela enquanto baixa pela primeira vez.
+  var avisoTimer = null;
+  function avisoGlobal(txt, some) {
+    var el = document.getElementById('tb-aviso');
+    if (!txt) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'tb-aviso'; el.className = 'tb-aviso'; document.body.appendChild(el); }
+    el.textContent = txt;
+    clearTimeout(avisoTimer);
+    if (some) avisoTimer = setTimeout(function () { avisoGlobal(''); }, 4000);
+  }
+  function renderBaixarFotos() {
+    var box = $('tb-baixar');
+    if (estadoBaixa.fase === 'baixando') avisoGlobal('Baixando as fotos das tabelas, só desta vez: ' + estadoBaixa.feitas + ' de ' + estadoBaixa.total);
+    else if (estadoBaixa.fase === 'completo' && document.getElementById('tb-aviso')) avisoGlobal('Fotos guardadas neste aparelho. Não precisa baixar de novo.', true);
+    else if (estadoBaixa.fase !== 'baixando') avisoGlobal('');
+    if (!box) return;
+    var f = estadoBaixa.fase;
+    if (!f || (maq && maq !== 'kd' && maq !== 'vvdi' && maq !== '')) { box.innerHTML = ''; return; }
+    if (f === 'baixando') {
+      box.innerHTML = '<p class="hint">Baixando as fotos, uma única vez: ' + estadoBaixa.feitas + ' de ' + estadoBaixa.total + '. Depois ficam neste aparelho (funcionam sem internet).</p>';
+    } else if (f === 'completo') {
+      box.innerHTML = '<p class="hint">Todas as ' + estadoBaixa.total + ' fotos estão guardadas neste aparelho (funcionam sem internet).</p>';
+    } else {
+      box.innerHTML = '<button type="button" class="btn secondary" id="tb-baixar-btn">' + (f === 'pausado' ? 'Baixar as ' + estadoBaixa.total + ' fotos agora (rede de celular)' : 'Faltaram ' + estadoBaixa.total + ' fotos: tentar de novo') + '</button>' +
+        '<p class="hint">' + (f === 'pausado' ? 'Não baixei sozinho porque você está em rede de celular ou com economia de dados.' : 'A internet pode ter caído no meio.') + '</p>';
+      $('tb-baixar-btn').onclick = function () { baixarTudo(true); };
+    }
+  }
+  window.addEventListener('online', function () { baixarTudo(); });
+  // Começa em segundo plano pouco depois de abrir o app, sem precisar entrar nesta tela.
+  setTimeout(atualizarIndiceFotos, 3000);
+
+  // Toque na foto: amplia.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.tb-foto');
+    if (b && b.querySelector('img')) {
+      var ov = document.createElement('div');
+      ov.className = 'tb-zoom';
+      ov.innerHTML = '<img src="' + b.querySelector('img').src + '" alt=""><span>Toque para fechar</span>';
+      ov.onclick = function () { ov.remove(); };
+      document.body.appendChild(ov);
+    }
+  });
+
   // ---- Cartões ----
   function chip(rot, val) {
     return val ? '<span class="tb-tag"><i>' + escapeHtml(rot) + '</i> ' + escapeHtml(val) + '</span>' : '';
@@ -141,7 +332,7 @@
           (r.arqTxt ? ' <em>' + escapeHtml(r.arqTxt) + '</em>' : '') + '</div>' :
         (r.arqTxt ? '<div class="tb-arq"><span>Arquivo</span><b>' + escapeHtml(r.arqTxt) + '</b></div>' : '')) +
         '<div class="tb-tags">' + chip('Transponder', r.trans) + chip('Chip clonagem', r.chip) + chip('Freq.', r.freq) + chip('Remoto', r.remoto) + '</div>' +
-        (r.foto ? '<div class="tb-foto">A planilha original tem a foto deste arquivo.</div>' : '');
+        fotosDoCartao(it);
     } else if (it.m === 'km100') {
       titulo = r.modelo || '(sem nome)';
       sub = (r.ano ? '<span class="tb-ano' + (est === 'sim' ? ' sim' : '') + '">' + escapeHtml(r.ano) + '</span>' : '') + seloAno(est, ano);
@@ -249,6 +440,7 @@
       return;
     }
     renderMonts(); renderOriginal();
+    atualizarIndiceFotos();
     var tokens = tokensDe($('tb-busca').value);
     var ano = anoDigitado();
     registros = [];
@@ -300,6 +492,8 @@
       html = '<div class="empty">Nada encontrado nas tabelas' + (maq ? ' desta máquina' : '') + '.<br>Tente só o nome do carro. Se fizerem este carro, anotem no caderno!</div>';
     }
     res.innerHTML = html;
+    hidratarFotos();
+    renderBaixarFotos();
     var st = '';
     if (ano && total) st = 'Marcado o que vale para ' + ano + '. As linhas de outros anos ficam em "Outros anos".';
     $('tb-status').innerHTML = st ? '<div class="status info">' + escapeHtml(st) + '</div>' : '';

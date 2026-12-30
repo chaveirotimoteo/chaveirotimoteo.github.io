@@ -136,8 +136,15 @@ function rows(name) {
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('dialog', (d) => d.accept());
   await c.route('https://accounts.google.com/**', (r) => r.fulfill({ contentType: 'application/javascript', body: GSI }));
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const NOME_FOTO = 'a'.repeat(32) + '.png';
+  let pedidosFotos = 0;
   await c.route('https://script.google.com/**', async (r) => {
-    r.fulfill({ contentType: 'application/json', body: gas(r.request().postData() || '') });
+    const corpo = r.request().postData() || '';
+    // Fotos das tabelas: o Drive não existe no simulador (a lógica é testada em testes/fotos-gs.js).
+    if (/"action":"fotosIndice"/.test(corpo)) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, fotos: { 'kd|AUDI|3D': NOME_FOTO } }) });
+    if (/"action":"fotosLote"/.test(corpo)) { pedidosFotos++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, fotos: { [NOME_FOTO]: PNG } }) }); }
+    r.fulfill({ contentType: 'application/json', body: gas(corpo) });
   });
 
   // ===== Serviços (comercial) =====
@@ -464,6 +471,16 @@ function rows(name) {
   await pt.click('#tb-abas button[data-aba="tabela"]');
   await pt.waitForTimeout(200);
   check('aba Tabela volta com a busca', await pt.isVisible('#tb-res'));
+  await pt.waitForSelector('#tb-res .tb-foto img', { timeout: 5000 }).catch(() => {});
+  check('foto do arquivo aparece no card certo (A3 3B, linha 3)', (await pt.$$('#tb-res .tb-foto img')).length >= 1 && /Arquivo/.test(await pt.textContent('#tb-res .tb-foto')) &&
+    await pt.evaluate(() => { const c = [...document.querySelectorAll('#tb-res .tb-item')].find((x) => x.querySelector('.tb-foto')); return !!c && /4D0837231A/.test(c.textContent); }));
+  const guardada = await pt.evaluate(() => new Promise((ok) => { const rq = indexedDB.open('central-fotos-tabelas', 1); rq.onsuccess = () => { const g = rq.result.transaction('fotos').objectStore('fotos').getAllKeys(); g.onsuccess = () => ok(g.result); }; rq.onerror = () => ok([]); }));
+  check('foto baixada fica guardada no aparelho (offline)', guardada.length === 1 && guardada[0] === NOME_FOTO, JSON.stringify(guardada));
+  await pt.click('#tb-res .tb-foto img');
+  check('tocar na foto amplia', await pt.isVisible('.tb-zoom img'));
+  await pt.click('.tb-zoom');
+  await pt.waitForFunction(() => /guardadas neste aparelho/.test(document.querySelector('#tb-baixar').textContent), null, { timeout: 5000 }).catch(() => {});
+  check('as fotos baixam sozinhas, sem clicar em nada, e o app avisa que estão guardadas', /guardadas neste aparelho/.test(await pt.textContent('#tb-baixar')) && (await pt.$$('#tb-baixar button')).length === 0, await pt.textContent('#tb-baixar'));
   await pt.click('#tb-filtros button[data-value=""]');
   await pt.fill('#tb-busca', 'renegade');
   await pt.fill('#tb-ano', '');

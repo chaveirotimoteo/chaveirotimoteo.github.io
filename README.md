@@ -106,6 +106,8 @@ Anotar já preenchido. Cada máquina mantém o botão da **planilha original**
 
 Na tela Técnico, cada máquina, a Abertura veicular e o Caderno são ícones. Tocar numa máquina abre a tela dela com duas abas: **Tabela** e **O que já fizemos** (o caderno daquela máquina, com "+ Anotar"). Cada linha tem "Ver na planilha", que abre a planilha original na linha certa. A conferência está em `docs/conferencia-tabelas.md`.
 
+Fotos do arquivo e do carro (KD e VVDi): copiadas para o Drive pelo Apps Script (`exportarFotos`, ver `socorro/apps-script/README.md`) e mostradas no card, com toque para ampliar; o botão "Baixar as fotos" guarda todas no aparelho para usar sem internet. Teste da parte do Apps Script: `node testes/fotos-gs.js`.
+
 Os dados são uma cópia das planilhas feita em 30/12/2026
 (`app/assets/tabelas-dados.js`, funciona sem internet). Foram conferidas
 3.497 campos linha a linha contra as originais. Para voltar ao visual anterior à busca:

@@ -313,21 +313,6 @@
     return 'Outra';
   }
 
-  function renderFiltros() {
-    var ops = [''].concat(MAQUINAS);
-    $('k-filtros').innerHTML = ops.map(function (m) {
-      var rotulo = m === ABERTURA ? 'Abertura' : (m || 'Todas');
-      return '<button type="button" data-value="' + escapeHtml(m) + '" class="' + (filtroMaquina === m ? 'active' : '') + '">' + rotulo + '</button>';
-    }).join('');
-  }
-  $('k-filtros').addEventListener('click', function (e) {
-    var b = e.target.closest('button');
-    if (!b) return;
-    filtroMaquina = b.dataset.value;
-    renderFiltros();
-    renderLista();
-  });
-
   function classeResultado(r) {
     if (r === 'Deu certo') return 'ok';
     if (r === 'Não deu') return 'nao';
@@ -348,7 +333,7 @@
   }
 
   function renderLista() {
-    if (C.rota() !== 'tecnico') return;
+    if (C.rota() !== 'tabelas') return;
     renderAvisoFila();
     var todos = todosItens();
     var tokens = normalize($('k-busca').value.trim()).split(/\s+/).filter(Boolean);
@@ -407,21 +392,21 @@
     maquinaSugerida = filtroMaquina && filtroMaquina !== 'Outra' ? filtroMaquina : '';
     location.hash = 'anotar';
   });
-  // Cartão "Abertura veicular" junto das máquinas: mostra o que já abrimos.
-  $('k-cartao-abertura').addEventListener('click', function (e) {
-    e.preventDefault();
-    filtroMaquina = ABERTURA;
-    $('k-busca').value = '';
-    renderFiltros();
-    renderLista();
-    $('screen-tecnico').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  // A tela Técnico/Tabelas escolhe a máquina (KD, VVDi, KM100, Tank 2M2, Abertura veicular
+  // ou '' para todas) e pede para mostrar a lista.
+  window.Caderno = {
+    mostrar: function (maquina) {
+      filtroMaquina = maquina || '';
+      renderLista();
+      atualizarDaPlanilha();
+    },
+    abertura: ABERTURA,
+  };
 
   // A Central avisa quando a tela muda.
   window.addEventListener('central:tela', function (e) {
-    if (e.detail === 'tecnico') { renderFiltros(); renderLista(); atualizarDaPlanilha(); }
+
     if (e.detail === 'anotar') abrirAnotar();
   });
-  if (C.rota() === 'tecnico') { renderFiltros(); renderLista(); atualizarDaPlanilha(); }
   if (C.rota() === 'anotar') abrirAnotar();
 })();

@@ -183,10 +183,10 @@
     window.dispatchEvent(new CustomEvent('central:tela', { detail: name }));
   }
 
-  // Anotar sempre volta para o Técnico; as outras telas, para o início.
+  // Anotar volta para a tela da máquina/caderno, esta para o Técnico; as outras, para o início.
   function voltar() {
     if (veioDoInicio) history.back();
-    else location.hash = (rotaAtual === 'anotar' || rotaAtual === 'tabelas') ? 'tecnico' : '';
+    else location.hash = rotaAtual === 'anotar' ? 'tabelas' : (rotaAtual === 'tabelas' ? 'tecnico' : '');
   }
   $('back-btn').addEventListener('click', voltar);
 

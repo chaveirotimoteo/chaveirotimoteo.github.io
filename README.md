@@ -104,9 +104,11 @@ mais as colunas de custo e valor de venda. O botão "Já fizemos este" abre o
 Anotar já preenchido. Cada máquina mantém o botão da **planilha original**
 (que mostra as fotos dos arquivos).
 
-Os dados são uma cópia das planilhas feita em 16/12/2026
+Na tela Técnico, cada máquina, a Abertura veicular e o Caderno são ícones. Tocar numa máquina abre a tela dela com duas abas: **Tabela** e **O que já fizemos** (o caderno daquela máquina, com "+ Anotar"). Cada linha tem "Ver na planilha", que abre a planilha original na linha certa. A conferência está em `docs/conferencia-tabelas.md`.
+
+Os dados são uma cópia das planilhas feita em 30/12/2026
 (`app/assets/tabelas-dados.js`, funciona sem internet). Foram conferidas
-2.792 células contra as originais. Para voltar ao visual anterior à busca:
+3.497 campos linha a linha contra as originais. Para voltar ao visual anterior à busca:
 commit `97c5011`. Próxima etapa prevista: uma aba "Tabelas" na planilha, para
 a equipe editar e o app ler de lá.
 
